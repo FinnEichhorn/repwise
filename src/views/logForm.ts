@@ -1,5 +1,5 @@
 import { saveSession } from '../db';
-import { errorMessage, h, toast } from '../dom';
+import { errorMessage, h, svg, toast } from '../dom';
 import { displaySets, fmtNum, formatDate, fromDisplay, isISODate, parseNumber, todayISO } from '../format';
 import { newId } from '../id';
 import { rerender } from '../router';
@@ -53,6 +53,11 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
   // ---- Elements ----
   const heading = h('h2', null, 'Log today');
   const notice = h('div', { class: 'notice', hidden: !draft });
+  // Shown until the first set is ticked, so it's clear what the tick buttons are for.
+  const hint = h('p', { class: 'set-hint' }, 'Tap ✓ after each set to tick it off.');
+  const updateHint = () => {
+    hint.hidden = rows.some((r) => r.done);
+  };
   const dateInput = h('input', { type: 'date', id: 'log-date', max: today, value: date, required: true });
   const list = h('ol', { class: 'sets', 'aria-label': 'Sets' });
   const noteInput = h('input', {
@@ -160,30 +165,37 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
         amount > 0 ? '+' : '−',
       );
 
+    // A tick box at the end of the row: an outlined circle with a faint tick,
+    // stamped with the red seal once the set is done.
     const done = h(
       'button',
       {
-        class: 'set-num',
+        class: 'set-done',
         type: 'button',
         'aria-pressed': String(row.done),
         'aria-label': `Set ${n} done`,
-        title: 'Tap when you finish the set',
+        title: 'Tick when you finish the set',
         onClick: () => {
           row.done = !row.done;
           done.setAttribute('aria-pressed', String(row.done));
-          done.textContent = row.done ? '✓' : String(n);
+          updateHint();
           persistDraft();
         },
       },
-      row.done ? '✓' : String(n),
+      svg(
+        'svg',
+        { width: 20, height: 20, viewBox: '0 0 24 24', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        svg('path', { d: 'M5 12.5l4.5 4.5L19 7.5' }),
+      ),
     );
 
     const li = h(
       'li',
       { class: 'set-row' },
-      done,
+      h('span', { class: 'set-label', 'aria-hidden': 'true' }, String(n)),
       h('div', { class: 'stepper' }, stepper(weight, 'weight', -step, 'weight'), weight, stepper(weight, 'weight', step, 'weight')),
       h('div', { class: 'stepper reps' }, stepper(reps, 'reps', -1, 'reps'), reps, stepper(reps, 'reps', 1, 'reps')),
+      done,
       delta,
     );
     enableSwipeToDelete(li, i);
@@ -228,6 +240,7 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
   function renderRows(): void {
     inputs = [];
     list.replaceChildren(...rows.map((_, i) => rowEl(i)));
+    updateHint();
     removeButton.disabled = rows.length < 2;
     addButton.disabled = rows.length >= MAX_SETS;
   }
@@ -374,7 +387,9 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
       h('span', null, 'Set'),
       h('span', null, `Weight (${unit})`),
       h('span', null, 'Reps'),
+      h('span', null, 'Done'),
     ),
+    hint,
     list,
     h('div', { class: 'row-gap' }, addButton, removeButton),
     noteInput,

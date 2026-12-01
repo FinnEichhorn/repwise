@@ -654,8 +654,8 @@ label,
 .sets-head,
 .set-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 44px;
+  gap: 8px;
   align-items: center;
 }
 
@@ -670,6 +670,10 @@ label,
 
 .sets-head span:nth-child(n + 2) {
   text-align: center;
+}
+
+.sets-head span:first-child {
+  letter-spacing: 0.06em;
 }
 
 .card > .sets {
@@ -693,26 +697,44 @@ label,
   background: color-mix(in srgb, var(--accent) 12%, var(--paper));
 }
 
-/* Set number; tapping it stamps a red "done" seal. */
-.set-num {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: var(--ink);
-  background: transparent;
-  color: var(--ink);
+.set-label {
   font-family: var(--serif);
-  font-weight: 700;
-  font-size: 16px;
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--muted);
 }
 
-.set-num[aria-pressed='true'] {
+/* The tick box: outlined with a faint tick until tapped, then a red seal. */
+.set-done {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  color: var(--axis);
+  transition: transform 0.12s ease;
+}
+
+.set-done:active {
+  background: var(--paper-2);
+}
+
+.set-done[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
   transform: rotate(-8deg);
+}
+
+.set-hint {
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.card > .set-hint {
+  margin-top: 8px;
 }
 
 .stepper {
@@ -754,7 +776,7 @@ label,
 }
 
 .delta {
-  grid-column: 2 / -1;
+  grid-column: 2 / 4;
   margin-top: -4px;
   font-size: 0.82rem;
   color: var(--muted);
