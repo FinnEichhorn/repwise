@@ -1,5 +1,7 @@
 # Repwise
 
+**Open the app: https://finneichhorn.github.io/repwise/** (on your phone, add it to your home screen)
+
 A progressive overload tracker for the gym. Pick the day of your split you're training, see exactly what you did last time on each exercise, log today's sets, and watch the numbers go up.
 
 - **Your split, your way.** Create whatever days you train ("Chest & Back", "Upper A", "Monday"…) and put exercises into them. One exercise can be in several days, and each day keeps its own exercise order.
