@@ -107,32 +107,6 @@ export function compareSet(previous: SetEntry | undefined, current: SetEntry): S
   return { weight: round2(current.weight - previous.weight), reps: current.reps - previous.reps };
 }
 
-export type Suggestion =
-  /** Every set hit the same reps at the same weight: go heavier. */
-  | { kind: 'add-weight'; weight: number; reps: number; next: number }
-  /** Same weight, but later sets fell short: match the best set first. */
-  | { kind: 'fill-reps'; weight: number; reps: number }
-  /** Bodyweight only. */
-  | { kind: 'add-rep' }
-  /** Mixed weights: beat any one set. */
-  | { kind: 'beat-one'; step: number };
-
-/** A simple double-progression cue based on the last session. */
-export function suggestNext(last: Session | undefined, step: number): Suggestion | undefined {
-  const sets = last?.sets ?? [];
-  const first = sets[0];
-  if (!first) return undefined;
-  if (sets.every((s) => s.weight === 0)) return { kind: 'add-rep' };
-  if (sets.every((s) => s.weight === first.weight)) {
-    const maxReps = Math.max(...sets.map((s) => s.reps));
-    if (sets.every((s) => s.reps === maxReps)) {
-      return { kind: 'add-weight', weight: first.weight, reps: maxReps, next: round2(first.weight + step) };
-    }
-    return { kind: 'fill-reps', weight: first.weight, reps: maxReps };
-  }
-  return { kind: 'beat-one', step };
-}
-
 export type Metric = 'top' | 'e1rm' | 'volume' | 'reps';
 
 export function metricValue(sets: readonly SetEntry[], metric: Metric): number {

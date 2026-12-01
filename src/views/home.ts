@@ -1,5 +1,6 @@
 import { APP_NAME } from '../brand';
 import { getSettings, saveSettings } from '../db';
+import { arrowIcon } from '../icons';
 import { errorMessage, h, toast } from '../dom';
 import { relativeDay } from '../format';
 import { href, rerender } from '../router';
@@ -59,9 +60,16 @@ function setupView(data: AppData): View {
   };
 }
 
+/** "Tuesday · 1 December" */
+function longDate(now = new Date()): string {
+  const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' });
+  const day = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  return `${weekday} · ${day}`;
+}
+
 function pickerView(data: AppData): View {
   const { days, exercises, sessions, settings } = data;
-  const cards = days.map((day) => {
+  const cards = days.map((day, i) => {
     const count = exercisesInDay(day, exercises).length;
     const last = lastTrained(day.id, sessions);
     const meta = [
@@ -73,9 +81,10 @@ function pickerView(data: AppData): View {
       null,
       h(
         'a',
-        { class: 'card day-card', href: href({ name: 'day', dayId: day.id }) },
-        h('span', { class: 'day-name' }, day.name),
-        h('span', { class: 'exercise-meta' }, meta),
+        { class: 'day-row', href: href({ name: 'day', dayId: day.id }) },
+        h('span', { class: 'day-num', 'aria-hidden': 'true' }, String(i + 1)),
+        h('span', { class: 'day-text' }, h('span', { class: 'day-name' }, day.name), h('span', { class: 'exercise-meta' }, meta)),
+        arrowIcon(),
       ),
     );
   });
@@ -86,13 +95,22 @@ function pickerView(data: AppData): View {
       'div',
       { class: 'stack' },
       backupBanner(settings, sessions.length),
-      h('h2', { class: 'prompt' }, 'What are you training today?'),
-      h('ul', { class: 'day-list' }, ...cards),
       h(
         'div',
-        { class: 'row-gap' },
-        h('a', { class: 'button secondary', href: href({ name: 'all' }) }, 'All exercises'),
-        h('a', { class: 'button secondary', href: href({ name: 'split' }) }, 'Edit split'),
+        { class: 'today' },
+        h('span', { class: 'vertical-label', 'aria-hidden': 'true' }, 'Today'),
+        h('div', null, h('p', { class: 'eyebrow' }, longDate()), h('h2', { class: 'prompt' }, 'What are you training today?')),
+      ),
+      h('ol', { class: 'day-list' }, ...cards),
+      h(
+        'div',
+        { class: 'home-footer' },
+        h(
+          'span',
+          { class: 'text-links' },
+          h('a', { class: 'text-link', href: href({ name: 'all' }) }, 'All exercises'),
+          h('a', { class: 'text-link', href: href({ name: 'split' }) }, 'Edit split'),
+        ),
       ),
     ),
   };

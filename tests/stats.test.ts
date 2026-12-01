@@ -8,7 +8,6 @@ import {
   lastSession,
   metricValue,
   newestFirst,
-  suggestNext,
   topSet,
   totalReps,
   volume,
@@ -136,31 +135,6 @@ describe('compareSet', () => {
   });
   it('is null for a set that did not exist last time', () => {
     expect(compareSet(undefined, { weight: 60, reps: 8 })).toBeNull();
-  });
-});
-
-describe('suggestNext', () => {
-  const last = (s: SetEntry[]) => session('2026-11-01', s);
-
-  it('suggests more weight when every set hit the same reps', () => {
-    expect(suggestNext(last(sets([60, 8], [60, 8], [60, 8])), 2.5)).toEqual({
-      kind: 'add-weight',
-      weight: 60,
-      reps: 8,
-      next: 62.5,
-    });
-  });
-  it('suggests filling the reps when later sets fell short', () => {
-    expect(suggestNext(last(sets([60, 8], [60, 7], [60, 6])), 2.5)).toEqual({ kind: 'fill-reps', weight: 60, reps: 8 });
-  });
-  it('suggests beating one set when weights varied', () => {
-    expect(suggestNext(last(sets([60, 8], [65, 6], [70, 5])), 2.5)).toEqual({ kind: 'beat-one', step: 2.5 });
-  });
-  it('suggests another rep for bodyweight work', () => {
-    expect(suggestNext(last(sets([0, 10], [0, 8])), 2.5)).toEqual({ kind: 'add-rep' });
-  });
-  it('has nothing to say without a previous session', () => {
-    expect(suggestNext(undefined, 2.5)).toBeUndefined();
   });
 });
 

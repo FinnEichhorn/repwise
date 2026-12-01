@@ -5,8 +5,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [0x19, 0x19, 0x19];
-const MARK = [0x33, 0x8c, 0xed];
+// Paper and seal red, matching the app.
+const BG = [0xf3, 0xef, 0xe6];
+const MARK = [0xb8, 0x32, 0x2a];
 
 // Designed on a 512 grid. Everything sits inside the central 80% circle, so
 // the same image is safe as a maskable icon (Android crops it).

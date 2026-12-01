@@ -57,7 +57,7 @@ export function exerciseRow(
     null,
     h(
       'a',
-      { class: `card exercise-link${status ? ' with-status' : ''}`, href: href(route) },
+      { class: `exercise-link${status ? ' with-status' : ''}`, href: href(route) },
       status &&
         h(
           'span',

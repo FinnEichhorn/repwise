@@ -1,6 +1,10 @@
+import '@fontsource/noto-serif/latin-400.css';
+import '@fontsource/noto-serif/latin-600.css';
+import '@fontsource/noto-serif/latin-700.css';
 import './style.css';
 import { APP_NAME } from './brand';
 import { errorMessage, h } from './dom';
+import { backIcon, settingsIcon } from './icons';
 import { href, parseRoute, setRenderer, type Route } from './router';
 import { allView } from './views/allView';
 import { dayView } from './views/day';
@@ -35,15 +39,17 @@ function load(route: Route): Promise<View> {
 }
 
 function shell(view: View, route: Route): HTMLElement[] {
-  const title = h('h1', { tabindex: -1 }, view.title);
+  // The opening screen shows the brand: a red seal and the name.
+  const isHome = route.name === 'home';
+  const title = isHome
+    ? h('h1', { tabindex: -1, class: 'brand' }, h('span', { class: 'seal', 'aria-hidden': 'true' }, 'R'), view.title)
+    : h('h1', { tabindex: -1 }, view.title);
   const header = h(
     'header',
-    { class: 'appbar' },
-    view.back ? h('a', { class: 'icon-button', href: href(view.back), 'aria-label': 'Back' }, '‹') : h('span', { class: 'icon-spacer' }),
+    { class: `appbar${isHome ? ' home' : ''}` },
+    view.back ? h('a', { class: 'icon-button', href: href(view.back), 'aria-label': 'Back' }, backIcon()) : null,
     title,
-    route.name === 'home'
-      ? h('a', { class: 'icon-button', href: href({ name: 'settings' }), 'aria-label': 'Settings' }, '⚙')
-      : h('span', { class: 'icon-spacer' }),
+    isHome ? h('a', { class: 'icon-button', href: href({ name: 'settings' }), 'aria-label': 'Settings' }, settingsIcon()) : null,
   );
   return [header, h('main', { id: 'main' }, view.body)];
 }

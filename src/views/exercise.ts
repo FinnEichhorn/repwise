@@ -10,11 +10,9 @@ import {
   metricValue,
   newestFirst,
   oldestFirst,
-  suggestNext,
   topSet,
   type Metric,
   type PRKind,
-  type Suggestion,
 } from '../stats';
 import type { Exercise, Session, Settings, SplitDay, Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
@@ -23,22 +21,9 @@ import type { View } from './view';
 
 const HISTORY_PAGE = 15;
 
-function suggestionText(s: Suggestion, unit: Unit): string {
-  switch (s.kind) {
-    case 'add-weight':
-      return `Every set hit ${s.reps} reps last time. Try ${fmtNum(s.next)} ${unit} today.`;
-    case 'fill-reps':
-      return `Get every set to ${s.reps} reps at ${fmtNum(s.weight)} ${unit} before adding weight.`;
-    case 'add-rep':
-      return 'Try to add one rep to any set.';
-    case 'beat-one':
-      return `Beat one set: one more rep, or +${fmtNum(s.step)} ${unit}.`;
-  }
-}
-
 function prBadge(kinds: PRKind[] | undefined): HTMLElement | null {
   if (!kinds?.length) return null;
-  return h('span', { class: 'badge', title: kinds.map((k) => PR_LABEL[k]).join(', ') }, '★ PR');
+  return h('span', { class: 'badge', title: kinds.map((k) => PR_LABEL[k]).join(', ') }, 'PR');
 }
 
 function lastTimeCard(exercise: Exercise, last: Session | undefined, settings: Settings): HTMLElement {
@@ -52,14 +37,12 @@ function lastTimeCard(exercise: Exercise, last: Session | undefined, settings: S
     );
   }
   const sets = displaySets(last.sets, unit);
-  const suggestion = suggestNext({ ...last, sets }, settings.step);
   return h(
     'section',
     { class: 'card last-time', 'aria-label': 'Last time' },
     h('p', { class: 'eyebrow' }, `Last time · ${relativeDay(last.date)}`, relativeDay(last.date) === formatDate(last.date) ? '' : ` (${formatDate(last.date)})`),
     h('p', { class: 'last-sets' }, formatSets(sets, unit)),
     last.note && h('p', { class: 'note' }, last.note),
-    suggestion && h('p', { class: 'cue' }, suggestionText(suggestion, unit)),
   );
 }
 

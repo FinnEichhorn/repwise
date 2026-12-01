@@ -6,7 +6,7 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 
 - **Your split, your way.** Create whatever days you train ("Chest & Back", "Upper A", "Monday"…) and put exercises into them. One exercise can be in several days, and each day keeps its own exercise order.
 - **Open the app, pick a day.** The opening screen asks what you're training today. The day screen lists its exercises in your order, ticks them off as you log them, and after each one offers **Next: …**.
-- **Last time, front and centre.** Opening an exercise shows your previous session and a suggestion for today.
+- **Last time, front and centre.** Opening an exercise shows exactly what you did in your previous session.
 - **Different weight per set.** Each set is its own row (weight and reps) with −/+ buttons. The form starts pre-filled with last session's sets, and each row shows how it compares with the same set last time.
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
 - **Works offline** once it's been opened, and installs to your phone's home screen like an app.
@@ -53,7 +53,7 @@ After you push changes, the installed app updates itself the next time you open 
 | Path | What it does |
 |---|---|
 | [src/split.ts](src/split.ts) | Pure split logic: day order, moving items, exercises per day, done today, next exercise, last trained |
-| [src/stats.ts](src/stats.ts) | Pure calculations: volume, Epley 1RM, top set, PR detection, set-by-set comparison, next-session suggestion |
+| [src/stats.ts](src/stats.ts) | Pure calculations: volume, Epley 1RM, top set, PR detection, set-by-set comparison |
 | [src/format.ts](src/format.ts) | Unit conversion, `3 × 8 @ 60 kg` / `60×8 · 65×6 kg` formatting, dates |
 | [src/db.ts](src/db.ts) | IndexedDB storage: exercises, sessions, split days, settings, backup import/export. v2 added the days store; upgrading from v1 keeps all data. |
 | [src/backup.ts](src/backup.ts) | Strict validation of backup files before anything is replaced |
@@ -62,12 +62,3 @@ After you push changes, the installed app updates itself the next time you open 
 | [src/chart.ts](src/chart.ts) | Dependency-free SVG line chart with tap/hover/keyboard readout |
 | [src/sw.js](src/sw.js) | Service worker template; the build fills in the file list ([vite.config.ts](vite.config.ts)) |
 | [scripts/make-icons.mjs](scripts/make-icons.mjs) | Regenerates the app icons (`npm run icons`) |
-
-### Suggestion rules
-
-Based on your last session for that exercise:
-
-- Every set at the same weight hit the same reps → **add one weight step** (Settings, default 2.5 kg / 5 lb).
-- Same weight, but later sets fell short → **get every set to your best set's reps first**.
-- Mixed weights → **beat any one set** by a rep or a step.
-- Bodyweight only → **add a rep**.

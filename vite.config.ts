@@ -23,7 +23,7 @@ function serviceWorker(): Plugin {
     // Run after Vite has added index.html to the bundle.
     enforce: 'post',
     generateBundle(_options, bundle) {
-      const built = Object.keys(bundle).filter((file) => !file.endsWith('.map'));
+      const built = Object.keys(bundle).filter((file) => !file.endsWith('.map') && !file.endsWith('.woff'));
       const files = [...new Set([...built, ...listPublicFiles('public')])].sort();
       // Version = hash of every file's content, so any change ships a new cache.
       const hash = createHash('sha256');
