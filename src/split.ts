@@ -50,10 +50,20 @@ export function exercisesDoneOn(sessions: readonly Session[], date: string): Set
   return new Set(sessions.filter((s) => s.date === date).map((s) => s.exerciseId));
 }
 
-/** The most recent date a session was logged under this day, if ever. */
-export function lastTrained(dayId: string, sessions: readonly Session[]): string | undefined {
+/**
+ * The most recent date this day was trained, if ever. Counts sessions logged
+ * under the day, plus sessions logged elsewhere (e.g. from All exercises) for
+ * an exercise that belongs to this day only. An exercise shared by several
+ * days counts only when logged from inside a day, so one log doesn't mark
+ * several days as trained.
+ */
+export function lastTrained(day: SplitDay, sessions: readonly Session[], days: readonly SplitDay[]): string | undefined {
+  const onlyHere = new Set(day.exerciseIds.filter((id) => days.every((d) => d.id === day.id || !d.exerciseIds.includes(id))));
   let latest: string | undefined;
-  for (const s of sessions) if (s.dayId === dayId && (!latest || s.date > latest)) latest = s.date;
+  for (const s of sessions) {
+    const counts = s.dayId ? s.dayId === day.id : onlyHere.has(s.exerciseId);
+    if (counts && (!latest || s.date > latest)) latest = s.date;
+  }
   return latest;
 }
 

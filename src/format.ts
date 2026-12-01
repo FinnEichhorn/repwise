@@ -98,6 +98,26 @@ export function relativeDay(iso: string, today: string = todayISO()): string {
   return formatDate(iso, today);
 }
 
+/**
+ * The note shown under a day of the split: "Last trained today",
+ * "Last trained yesterday", "Last trained Thu 28 Nov · 3 days ago",
+ * "Last trained 12 Sept" (long ago), or "Not trained yet".
+ */
+export function lastTrainedLabel(date: string | undefined, today: string = todayISO()): string {
+  if (!date) return 'Not trained yet';
+  const days = daysBetween(date, today);
+  if (days <= 0) return 'Last trained today';
+  if (days === 1) return 'Last trained yesterday';
+  if (days >= 60) return `Last trained ${formatDate(date, today)}`;
+  const when = new Date(utcDay(date)).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+  return `Last trained ${when} · ${relativeDay(date, today).toLowerCase()}`;
+}
+
 /** Parses what the user typed in a number box; accepts "62,5" as well as "62.5". */
 export function parseNumber(text: string): number | null {
   const cleaned = text.trim().replace(',', '.');

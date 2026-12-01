@@ -2,7 +2,7 @@ import { APP_NAME } from '../brand';
 import { getSettings, saveSettings } from '../db';
 import { arrowIcon } from '../icons';
 import { errorMessage, h, toast } from '../dom';
-import { relativeDay } from '../format';
+import { lastTrainedLabel } from '../format';
 import { href, rerender } from '../router';
 import { exercisesInDay, lastTrained } from '../split';
 import { allExercisesList } from './all';
@@ -73,11 +73,8 @@ function pickerView(data: AppData): View {
   const { days, exercises, sessions, settings } = data;
   const cards = days.map((day, i) => {
     const count = exercisesInDay(day, exercises).length;
-    const last = lastTrained(day.id, sessions);
-    const meta = [
-      count ? `${count} exercise${count === 1 ? '' : 's'}` : 'No exercises yet',
-      last ? `last trained ${relativeDay(last).toLowerCase()}` : 'not trained yet',
-    ].join(' · ');
+    const note = lastTrainedLabel(lastTrained(day, sessions, days));
+    const meta = count ? `${count} exercise${count === 1 ? '' : 's'}` : 'No exercises yet';
     return h(
       'li',
       null,
@@ -85,7 +82,13 @@ function pickerView(data: AppData): View {
         'a',
         { class: 'day-row', href: href({ name: 'day', dayId: day.id }) },
         h('span', { class: 'day-num', 'aria-hidden': 'true' }, String(i + 1)),
-        h('span', { class: 'day-text' }, h('span', { class: 'day-name' }, day.name), h('span', { class: 'exercise-meta' }, meta)),
+        h(
+          'span',
+          { class: 'day-text' },
+          h('span', { class: 'day-name' }, day.name),
+          h('span', { class: 'day-last' }, note),
+          h('span', { class: 'exercise-meta' }, meta),
+        ),
         arrowIcon(),
       ),
     );

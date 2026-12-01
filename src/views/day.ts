@@ -1,7 +1,7 @@
 import { h } from '../dom';
-import { todayISO } from '../format';
+import { lastTrainedLabel, todayISO } from '../format';
 import { href } from '../router';
-import { exercisesDoneOn, exercisesInDay } from '../split';
+import { exercisesDoneOn, exercisesInDay, lastTrained } from '../split';
 import { exerciseRow, lastSummary, latestByExercise, loadAll } from './parts';
 import { exercisePicker } from './split';
 import type { View } from './view';
@@ -47,6 +47,7 @@ export async function dayView(dayId: string): Promise<View> {
   const body = h(
     'div',
     { class: 'stack' },
+    h('p', { class: 'day-last' }, lastTrainedLabel(lastTrained(day, sessions, days))),
     inDay.length
       ? h(
           'p',

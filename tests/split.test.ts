@@ -87,15 +87,28 @@ describe('progress through a day', () => {
   });
 
   it('finds when a day was last trained, by the day it was logged under', () => {
+    const upper = day('upper', 0, ['bench', 'row']);
+    const lower = day('lower', 1, ['bench', 'squat']);
+    const arms = day('arms', 2, ['curl']);
+    const days = [upper, lower, arms];
     const sessions = [
       session('bench', '2026-11-20', 'upper'),
       session('bench', '2026-11-27', 'lower'),
       session('row', '2026-11-25', 'upper'),
-      session('curl', '2026-11-29'),
     ];
-    expect(lastTrained('upper', sessions)).toBe('2026-11-25');
-    expect(lastTrained('lower', sessions)).toBe('2026-11-27');
-    expect(lastTrained('arms', sessions)).toBeUndefined();
+    expect(lastTrained(upper, sessions, days)).toBe('2026-11-25');
+    expect(lastTrained(lower, sessions, days)).toBe('2026-11-27');
+    expect(lastTrained(arms, sessions, days)).toBeUndefined();
+  });
+
+  it('counts sessions logged outside a day for exercises in that day only', () => {
+    const upper = day('upper', 0, ['bench', 'row']);
+    const lower = day('lower', 1, ['bench', 'squat']);
+    const days = [upper, lower];
+    // Logged from All exercises (no day): row is only in Upper, bench is in both.
+    const sessions = [session('row', '2026-11-29'), session('bench', '2026-11-30')];
+    expect(lastTrained(upper, sessions, days)).toBe('2026-11-29');
+    expect(lastTrained(lower, sessions, days)).toBeUndefined();
   });
 
   it('suggests the next exercise not yet done, wrapping round', () => {

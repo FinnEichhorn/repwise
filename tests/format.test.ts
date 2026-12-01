@@ -7,6 +7,7 @@ import {
   formatWeight,
   fromDisplay,
   isISODate,
+  lastTrainedLabel,
   parseNumber,
   relativeDay,
   toDisplay,
@@ -89,6 +90,15 @@ describe('dates', () => {
     expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2);
     expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
   });
+  it('writes the last-trained note for a day', () => {
+    expect(lastTrainedLabel(undefined, '2026-12-01')).toBe('Not trained yet');
+    expect(lastTrainedLabel('2026-12-01', '2026-12-01')).toBe('Last trained today');
+    expect(lastTrainedLabel('2026-11-30', '2026-12-01')).toBe('Last trained yesterday');
+    expect(lastTrainedLabel('2026-11-26', '2026-12-01')).toBe('Last trained Thu 26 Nov · 5 days ago');
+    expect(lastTrainedLabel('2026-11-10', '2026-12-01')).toBe('Last trained Tue 10 Nov · 3 weeks ago');
+    expect(lastTrainedLabel('2026-08-01', '2026-12-01').startsWith('Last trained ')).toBe(true);
+  });
+
   it('describes recent days in words', () => {
     expect(relativeDay('2026-12-01', '2026-12-01')).toBe('Today');
     expect(relativeDay('2026-11-30', '2026-12-01')).toBe('Yesterday');

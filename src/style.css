@@ -548,6 +548,22 @@ label,
   overflow-wrap: anywhere;
 }
 
+.day-last {
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--ink);
+}
+
+.day-last::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 1px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: var(--accent);
+}
+
 .row-arrow {
   flex: none;
   color: var(--muted);
