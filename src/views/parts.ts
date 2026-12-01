@@ -1,0 +1,133 @@
+import { getSettings, listDays, listExercises, listSessions } from '../db';
+import { h } from '../dom';
+import { daysBetween, displaySets, formatSets, relativeDay, todayISO } from '../format';
+import { href, type Route } from '../router';
+import { compareSessions } from '../stats';
+import type { Exercise, Session, Settings, SplitDay } from '../types';
+
+// Pieces shared by several screens.
+
+export interface AppData {
+  exercises: Exercise[];
+  sessions: Session[];
+  days: SplitDay[];
+  settings: Settings;
+}
+
+export async function loadAll(): Promise<AppData> {
+  const [exercises, sessions, days, settings] = await Promise.all([
+    listExercises(),
+    listSessions(),
+    listDays(),
+    getSettings(),
+  ]);
+  return { exercises, sessions, days, settings };
+}
+
+/** Each exercise's most recent session. */
+export function latestByExercise(sessions: readonly Session[]): Map<string, Session> {
+  const latest = new Map<string, Session>();
+  for (const s of sessions) {
+    const current = latest.get(s.exerciseId);
+    if (!current || compareSessions(s, current) > 0) latest.set(s.exerciseId, s);
+  }
+  return latest;
+}
+
+export function byName(a: Exercise, b: Exercise): number {
+  return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+}
+
+export function lastSummary(last: Session | undefined, settings: Settings): string {
+  if (!last) return 'Not logged yet';
+  return `${formatSets(displaySets(last.sets, settings.unit), settings.unit)} · ${relativeDay(last.date)}`;
+}
+
+/**
+ * A tappable exercise row. `status` shows a leading marker: a position
+ * number, or a tick once it's been done today.
+ */
+export function exerciseRow(
+  exercise: Exercise,
+  options: { route: Route; meta: string; extra?: string; status?: { done: boolean; label: string } },
+): HTMLLIElement {
+  const { route, meta, extra, status } = options;
+  return h(
+    'li',
+    null,
+    h(
+      'a',
+      { class: `card exercise-link${status ? ' with-status' : ''}`, href: href(route) },
+      status &&
+        h(
+          'span',
+          { class: `ex-status${status.done ? ' done' : ''}`, 'aria-label': status.done ? 'Done today' : undefined },
+          status.done ? '✓' : status.label,
+        ),
+      h(
+        'span',
+        { class: 'ex-text' },
+        h('span', { class: 'exercise-name' }, exercise.name),
+        h('span', { class: 'exercise-meta' }, meta),
+        extra && h('span', { class: 'exercise-days' }, extra),
+      ),
+    ),
+  );
+}
+
+/** Toggle chips for picking days; calls `onChange` with the selected ids in day order. */
+export function dayChips(days: readonly SplitDay[], selected: ReadonlySet<string>, onChange: (ids: string[]) => void): HTMLElement {
+  const chosen = new Set(selected);
+  return h(
+    'div',
+    { class: 'chips', role: 'group', 'aria-label': 'Days' },
+    ...days.map((day) => {
+      const chip = h(
+        'button',
+        {
+          type: 'button',
+          class: 'chip',
+          'aria-pressed': String(chosen.has(day.id)),
+          onClick: () => {
+            if (chosen.has(day.id)) chosen.delete(day.id);
+            else chosen.add(day.id);
+            chip.setAttribute('aria-pressed', String(chosen.has(day.id)));
+            onChange(days.filter((d) => chosen.has(d.id)).map((d) => d.id));
+          },
+        },
+        day.name,
+      );
+      return chip;
+    }),
+  );
+}
+
+/** ↑ / ↓ buttons for reordering an item in a list. */
+export function moveButtons(name: string, index: number, count: number, move: (delta: number) => void): HTMLElement {
+  return h(
+    'span',
+    { class: 'move' },
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Move ${name} up`, disabled: index === 0, onClick: () => move(-1) }, '↑'),
+    h(
+      'button',
+      { type: 'button', class: 'icon-btn', 'aria-label': `Move ${name} down`, disabled: index === count - 1, onClick: () => move(1) },
+      '↓',
+    ),
+  );
+}
+
+const BACKUP_REMINDER_DAYS = 30;
+const BACKUP_REMINDER_MIN_SESSIONS = 10;
+
+/** Nudge to export a backup once there's something worth losing. */
+export function backupBanner(settings: Settings, sessionCount: number): HTMLElement | null {
+  const age = settings.lastBackupAt ? daysBetween(settings.lastBackupAt.slice(0, 10), todayISO()) : Infinity;
+  if (sessionCount < BACKUP_REMINDER_MIN_SESSIONS || age <= BACKUP_REMINDER_DAYS) return null;
+  return h(
+    'a',
+    { class: 'banner', href: href({ name: 'settings' }) },
+    settings.lastBackupAt
+      ? `Last backup was ${age} days ago. Tap to export a fresh one.`
+      : 'Your workouts only live on this device. Tap to export a backup.',
+  );
+}

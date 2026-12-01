@@ -1,0 +1,84 @@
+import { cleanName } from './names';
+import type { Exercise, Session, SplitDay } from './types';
+
+// Pure helpers for the user's split. No storage or DOM here.
+
+export const MAX_DAY_NAME_LENGTH = 30;
+
+/** Returns an error message, or null if the day name is usable. */
+export function validateDayName(raw: string): string | null {
+  const name = cleanName(raw);
+  if (!name) return 'Enter a name for the day.';
+  if (name.length > MAX_DAY_NAME_LENGTH) return `Keep day names under ${MAX_DAY_NAME_LENGTH} characters.`;
+  return null;
+}
+
+/** Days in the user's order (ties fall back to creation time). */
+export function sortDays(days: readonly SplitDay[]): SplitDay[] {
+  return [...days].sort((a, b) => a.order - b.order || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+}
+
+/** A copy of `list` with the item at `index` moved by `delta` places (clamped to the ends). */
+export function moveItem<T>(list: readonly T[], index: number, delta: number): T[] {
+  const result = [...list];
+  const target = Math.min(Math.max(index + delta, 0), result.length - 1);
+  if (index < 0 || index >= result.length || target === index) return result;
+  const [item] = result.splice(index, 1);
+  result.splice(target, 0, item as T);
+  return result;
+}
+
+/** The day's exercises in the user's order, skipping any that no longer exist. */
+export function exercisesInDay(day: SplitDay, exercises: readonly Exercise[]): Exercise[] {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  return day.exerciseIds.flatMap((id) => byId.get(id) ?? []);
+}
+
+/** Names of the days an exercise belongs to, in day order. */
+export function daysContaining(exerciseId: string, days: readonly SplitDay[]): SplitDay[] {
+  return sortDays(days).filter((d) => d.exerciseIds.includes(exerciseId));
+}
+
+/** Exercises that aren't in any day. */
+export function exercisesWithoutDay(exercises: readonly Exercise[], days: readonly SplitDay[]): Exercise[] {
+  const assigned = new Set(days.flatMap((d) => d.exerciseIds));
+  return exercises.filter((e) => !assigned.has(e.id));
+}
+
+/** Ids of exercises with at least one session on `date`. */
+export function exercisesDoneOn(sessions: readonly Session[], date: string): Set<string> {
+  return new Set(sessions.filter((s) => s.date === date).map((s) => s.exerciseId));
+}
+
+/** The most recent date a session was logged under this day, if ever. */
+export function lastTrained(dayId: string, sessions: readonly Session[]): string | undefined {
+  let latest: string | undefined;
+  for (const s of sessions) if (s.dayId === dayId && (!latest || s.date > latest)) latest = s.date;
+  return latest;
+}
+
+/**
+ * Where to go after finishing `currentId`: the next exercise in the day's
+ * order that isn't done yet, wrapping round to any earlier one that was
+ * skipped. Undefined when everything is done.
+ */
+export function nextExercise(day: SplitDay, currentId: string, done: ReadonlySet<string>): string | undefined {
+  const ids = day.exerciseIds;
+  const start = ids.indexOf(currentId);
+  for (let step = 1; step <= ids.length; step++) {
+    const id = ids[(start + step) % ids.length];
+    if (id !== undefined && id !== currentId && !done.has(id)) return id;
+  }
+  return undefined;
+}
+
+/**
+ * The day's exercise list after toggling membership: added ones go to the
+ * end, removed ones disappear, and everything else keeps its place.
+ */
+export function withMembership(exerciseIds: readonly string[], exerciseId: string, member: boolean): string[] {
+  const has = exerciseIds.includes(exerciseId);
+  if (member && !has) return [...exerciseIds, exerciseId];
+  if (!member && has) return exerciseIds.filter((id) => id !== exerciseId);
+  return [...exerciseIds];
+}

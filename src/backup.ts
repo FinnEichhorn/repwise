@@ -1,0 +1,161 @@
+import { isISODate } from './format';
+import { APP_ID, APP_NAME, LEGACY_APP_IDS } from './brand';
+import { cleanName, nameKey, validateName } from './names';
+import { validateDayName } from './split';
+import { DEFAULT_SETTINGS, type Exercise, type Session, type SetEntry, type Settings, type SplitDay } from './types';
+
+export const BACKUP_APP = APP_ID;
+/** v1: exercises and sessions. v2: adds the user's split days. */
+export const BACKUP_VERSION = 2;
+const READABLE_VERSIONS = [1, 2];
+
+export interface Backup {
+  app: typeof BACKUP_APP;
+  version: typeof BACKUP_VERSION;
+  exportedAt: string;
+  settings: Settings;
+  exercises: Exercise[];
+  sessions: Session[];
+  days: SplitDay[];
+}
+
+export class BackupFormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BackupFormatError';
+  }
+}
+
+function fail(message: string): never {
+  throw new BackupFormatError(message);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function str(value: unknown, what: string): string {
+  if (typeof value !== 'string' || value === '') fail(`${what} is missing.`);
+  return value;
+}
+
+function parseSet(value: unknown, where: string): SetEntry {
+  if (!isRecord(value)) fail(`${where} is not a set.`);
+  const { weight, reps } = value;
+  if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) fail(`${where} has an invalid weight.`);
+  if (typeof reps !== 'number' || !Number.isInteger(reps) || reps < 0) fail(`${where} has an invalid rep count.`);
+  return { weight, reps };
+}
+
+function parseSettings(value: unknown): Settings {
+  if (!isRecord(value)) return { ...DEFAULT_SETTINGS };
+  const unit = value.unit === 'lb' ? 'lb' : 'kg';
+  const step = typeof value.step === 'number' && value.step > 0 && value.step <= 100 ? value.step : DEFAULT_SETTINGS.step;
+  const settings: Settings = { unit, step };
+  if (typeof value.lastBackupAt === 'string') settings.lastBackupAt = value.lastBackupAt;
+  if (value.skipSplitSetup === true) settings.skipSplitSetup = true;
+  return settings;
+}
+
+/**
+ * Checks a backup file thoroughly before anything is replaced, so a bad file
+ * can never half-overwrite the user's data. Throws BackupFormatError with a
+ * message that can be shown to the user.
+ */
+export function parseBackup(text: string): Backup {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    fail('This file is not valid JSON.');
+  }
+  const fromApp = isRecord(data) ? data.app : undefined;
+  if (!isRecord(data) || (fromApp !== BACKUP_APP && !LEGACY_APP_IDS.includes(fromApp as string))) {
+    fail(`This is not a ${APP_NAME} backup file.`);
+  }
+  if (!READABLE_VERSIONS.includes(data.version as number)) fail(`Unsupported backup version: ${String(data.version)}.`);
+  if (!Array.isArray(data.exercises) || !Array.isArray(data.sessions)) fail('The backup has no exercise or session list.');
+
+  const ids = new Set<string>();
+  const keys = new Set<string>();
+  const exercises: Exercise[] = data.exercises.map((raw, i) => {
+    const where = `Exercise ${i + 1}`;
+    if (!isRecord(raw)) fail(`${where} is not valid.`);
+    const id = str(raw.id, `${where} id`);
+    const rawName = str(raw.name, `${where} name`);
+    const nameError = validateName(rawName);
+    if (nameError) fail(`${where}: ${nameError}`);
+    const key = nameKey(rawName);
+    if (ids.has(id)) fail(`${where} repeats an id.`);
+    if (keys.has(key)) fail(`The exercise "${cleanName(rawName)}" appears twice.`);
+    ids.add(id);
+    keys.add(key);
+    return { id, name: cleanName(rawName), nameKey: key, createdAt: str(raw.createdAt, `${where} createdAt`) };
+  });
+
+  // Days (v2+). A v1 file simply has none.
+  const rawDays = data.days === undefined ? [] : data.days;
+  if (!Array.isArray(rawDays)) fail('The backup has an invalid list of days.');
+  const dayIds = new Set<string>();
+  const dayKeys = new Set<string>();
+  const days: SplitDay[] = rawDays.map((raw, i) => {
+    const where = `Day ${i + 1}`;
+    if (!isRecord(raw)) fail(`${where} is not valid.`);
+    const id = str(raw.id, `${where} id`);
+    const rawName = str(raw.name, `${where} name`);
+    const nameError = validateDayName(rawName);
+    if (nameError) fail(`${where}: ${nameError}`);
+    const key = nameKey(rawName);
+    if (dayIds.has(id)) fail(`${where} repeats an id.`);
+    if (dayKeys.has(key)) fail(`The day "${cleanName(rawName)}" appears twice.`);
+    dayIds.add(id);
+    dayKeys.add(key);
+    if (!Array.isArray(raw.exerciseIds)) fail(`${where} has no exercise list.`);
+    const exerciseIds = [...new Set(raw.exerciseIds.map((e) => str(e, `${where} exercise`)))];
+    if (exerciseIds.some((e) => !ids.has(e))) fail(`${where} lists an exercise that is not in the file.`);
+    return {
+      id,
+      name: cleanName(rawName),
+      nameKey: key,
+      order: typeof raw.order === 'number' && Number.isFinite(raw.order) ? raw.order : i,
+      exerciseIds,
+      createdAt: str(raw.createdAt, `${where} createdAt`),
+    };
+  });
+
+  const sessionIds = new Set<string>();
+  const sessions: Session[] = data.sessions.map((raw, i) => {
+    const where = `Session ${i + 1}`;
+    if (!isRecord(raw)) fail(`${where} is not valid.`);
+    const id = str(raw.id, `${where} id`);
+    if (sessionIds.has(id)) fail(`${where} repeats an id.`);
+    sessionIds.add(id);
+    const exerciseId = str(raw.exerciseId, `${where} exercise`);
+    if (!ids.has(exerciseId)) fail(`${where} belongs to an exercise that is not in the file.`);
+    const date = str(raw.date, `${where} date`);
+    if (!isISODate(date)) fail(`${where} has an invalid date.`);
+    if (!Array.isArray(raw.sets) || raw.sets.length === 0) fail(`${where} has no sets.`);
+    const session: Session = {
+      id,
+      exerciseId,
+      date,
+      sets: raw.sets.map((s, j) => parseSet(s, `${where}, set ${j + 1},`)),
+      createdAt: str(raw.createdAt, `${where} createdAt`),
+    };
+    if (typeof raw.note === 'string' && raw.note.trim()) session.note = raw.note.trim();
+    if (typeof raw.updatedAt === 'string') session.updatedAt = raw.updatedAt;
+    // Keep the day it was logged under only if that day is in the file.
+    if (typeof raw.dayId === 'string' && dayIds.has(raw.dayId)) session.dayId = raw.dayId;
+    return session;
+  });
+
+  return {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '',
+    settings: parseSettings(data.settings),
+    exercises,
+    sessions,
+    days,
+  };
+}

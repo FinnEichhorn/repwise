@@ -1,0 +1,139 @@
+import './style.css';
+import { APP_NAME } from './brand';
+import { errorMessage, h } from './dom';
+import { href, parseRoute, setRenderer, type Route } from './router';
+import { allView } from './views/allView';
+import { dayView } from './views/day';
+import { exerciseView } from './views/exercise';
+import { homeView } from './views/home';
+import { newExerciseView } from './views/newExercise';
+import { settingsView } from './views/settings';
+import { splitDayView, splitView } from './views/split';
+import type { View } from './views/view';
+
+const app = document.getElementById('app')!;
+
+function load(route: Route): Promise<View> {
+  switch (route.name) {
+    case 'home':
+      return homeView();
+    case 'all':
+      return allView();
+    case 'day':
+      return dayView(route.dayId);
+    case 'exercise':
+      return exerciseView(route.id, route.dayId);
+    case 'new':
+      return newExerciseView(route.dayId);
+    case 'split':
+      return splitView();
+    case 'splitDay':
+      return splitDayView(route.dayId);
+    case 'settings':
+      return settingsView();
+  }
+}
+
+function shell(view: View, route: Route): HTMLElement[] {
+  const title = h('h1', { tabindex: -1 }, view.title);
+  const header = h(
+    'header',
+    { class: 'appbar' },
+    view.back ? h('a', { class: 'icon-button', href: href(view.back), 'aria-label': 'Back' }, '‹') : h('span', { class: 'icon-spacer' }),
+    title,
+    route.name === 'home'
+      ? h('a', { class: 'icon-button', href: href({ name: 'settings' }), 'aria-label': 'Settings' }, '⚙')
+      : h('span', { class: 'icon-spacer' }),
+  );
+  return [header, h('main', { id: 'main' }, view.body)];
+}
+
+let renderCount = 0;
+
+async function render(keepScroll: boolean): Promise<void> {
+  const ticket = ++renderCount;
+  const route = parseRoute(location.hash);
+  const scrollY = window.scrollY;
+  let view: View;
+  try {
+    view = await load(route);
+  } catch (error) {
+    console.error(error);
+    view = {
+      title: 'Something went wrong',
+      back: { name: 'home' },
+      body: h(
+        'div',
+        { class: 'empty' },
+        h('p', null, errorMessage(error)),
+        h('button', { class: 'secondary', type: 'button', onClick: () => location.reload() }, 'Reload'),
+      ),
+    };
+  }
+  if (ticket !== renderCount) return; // a newer navigation already won
+  app.replaceChildren(...shell(view, route));
+  document.title = route.name === 'home' ? APP_NAME : `${view.title} · ${APP_NAME}`;
+  if (keepScroll) {
+    window.scrollTo(0, scrollY);
+  } else {
+    window.scrollTo(0, 0);
+    const target = app.querySelector<HTMLElement>('[data-autofocus]') ?? app.querySelector<HTMLElement>('h1');
+    target?.focus({ preventScroll: true });
+  }
+}
+
+setRenderer(render);
+window.addEventListener('hashchange', () => void render(false));
+void render(false);
+
+// ---- Offline support and updates ----
+
+function isTyping(): boolean {
+  const el = document.activeElement;
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+}
+
+/** Reloads into the new version now, or at the next screen change if the user is typing. */
+function reloadWhenIdle(): void {
+  console.info(`${APP_NAME}: reloading into the new version${isTyping() ? ' at the next screen change' : ''}`);
+  if (!isTyping()) {
+    location.reload();
+    return;
+  }
+  window.addEventListener('hashchange', () => location.reload(), { once: true });
+}
+
+async function setUpServiceWorker(): Promise<void> {
+  const hadController = !!navigator.serviceWorker.controller;
+  const registration = await navigator.serviceWorker.register('./sw.js');
+
+  // First install: the worker claims the page and nothing needs reloading.
+  // Later installs: switch once the new version is ready.
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    reloadWhenIdle();
+  });
+
+  const activate = (worker: ServiceWorker | null | undefined) => {
+    if (!worker || !navigator.serviceWorker.controller) return;
+    console.info(`${APP_NAME}: new version ready, switching over`);
+    worker.postMessage('SKIP_WAITING');
+  };
+  // The new version may be waiting, still installing, or found later.
+  const watch = (worker: ServiceWorker | null) => {
+    if (!worker) return;
+    if (worker.state === 'installed') activate(worker);
+    else worker.addEventListener('statechange', () => worker.state === 'installed' && activate(worker));
+  };
+  watch(registration.waiting);
+  watch(registration.installing);
+  registration.addEventListener('updatefound', () => watch(registration.installing));
+}
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    setUpServiceWorker().catch((error: unknown) => console.warn('Offline mode unavailable:', error));
+  });
+}

@@ -1,0 +1,71 @@
+# Repwise
+
+A progressive overload tracker for the gym. Pick the day of your split you're training, see exactly what you did last time on each exercise, log today's sets, and watch the numbers go up.
+
+- **Your split, your way.** Create whatever days you train ("Chest & Back", "Upper A", "Monday"…) and put exercises into them. One exercise can be in several days, and each day keeps its own exercise order.
+- **Open the app, pick a day.** The opening screen asks what you're training today. The day screen lists its exercises in your order, ticks them off as you log them, and after each one offers **Next: …**.
+- **Last time, front and centre.** Opening an exercise shows your previous session and a suggestion for today.
+- **Different weight per set.** Each set is its own row (weight and reps) with −/+ buttons. The form starts pre-filled with last session's sets, and each row shows how it compares with the same set last time.
+- **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
+- **Works offline** once it's been opened, and installs to your phone's home screen like an app.
+- **Private.** Your data stays on your device (IndexedDB). There are no accounts and no server. Export a backup file from Settings now and then.
+
+## Run it locally
+
+Requires Node 20 or later.
+
+```bash
+npm install
+npm run dev        # development server at http://localhost:5173
+npm test           # unit tests
+npm run build      # production build in dist/
+npm run preview    # serve the production build at http://localhost:4173
+```
+
+To try it on your phone on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address it prints. Over plain http the app works, but it can't be installed and won't work offline. For that, deploy it as described below.
+
+## Put it on your phone
+
+Installing needs HTTPS, so the easiest route is GitHub Pages (free):
+
+1. Create a GitHub repository and push this folder to its `main` branch.
+2. In the repo, go to **Settings → Pages → Source** and choose **GitHub Actions**.
+3. The included workflow ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)) tests, builds and publishes on every push. The address appears under Settings → Pages, e.g. `https://<you>.github.io/<repo>/`.
+4. Open that address on your phone:
+   - **iPhone (Safari):** Share → **Add to Home Screen**.
+   - **Android (Chrome):** ⋮ menu → **Install app** (or **Add to Home screen**).
+
+After you push changes, the installed app updates itself the next time you open it. If you're mid-entry, it waits until you change screens.
+
+## Your data
+
+- Everything is stored in the browser on that one device. Data isn't synced between phone and laptop.
+- Browsers can clear website storage when a device runs low on space. Installing to the home screen makes this much less likely, and the app asks the browser to protect its data (Settings → Storage shows the result).
+- **Settings → Export backup** saves a JSON file. **Restore from backup** replaces everything on the device with that file, and only after it has been fully checked. A reminder appears on the home screen if you've logged 10+ sessions and haven't exported for 30 days.
+- Backups include your split. Backups made before splits existed still restore, with no days set up.
+- Sessions remember which day they were logged under, so "last trained" on the opening screen is right even when an exercise is in several days.
+- Weights are stored in kilograms. Switching to pounds only changes how they are shown and entered.
+
+## How it works
+
+| Path | What it does |
+|---|---|
+| [src/split.ts](src/split.ts) | Pure split logic: day order, moving items, exercises per day, done today, next exercise, last trained |
+| [src/stats.ts](src/stats.ts) | Pure calculations: volume, Epley 1RM, top set, PR detection, set-by-set comparison, next-session suggestion |
+| [src/format.ts](src/format.ts) | Unit conversion, `3 × 8 @ 60 kg` / `60×8 · 65×6 kg` formatting, dates |
+| [src/db.ts](src/db.ts) | IndexedDB storage: exercises, sessions, split days, settings, backup import/export. v2 added the days store; upgrading from v1 keeps all data. |
+| [src/backup.ts](src/backup.ts) | Strict validation of backup files before anything is replaced |
+| [src/storage.ts](src/storage.ts) | Persistent-storage request and unsaved-draft recovery |
+| [src/views/](src/views/) | Screens: opening day picker / split setup (`home`), day, all exercises, edit split, new exercise, exercise (log form, progress, history), settings |
+| [src/chart.ts](src/chart.ts) | Dependency-free SVG line chart with tap/hover/keyboard readout |
+| [src/sw.js](src/sw.js) | Service worker template; the build fills in the file list ([vite.config.ts](vite.config.ts)) |
+| [scripts/make-icons.mjs](scripts/make-icons.mjs) | Regenerates the app icons (`npm run icons`) |
+
+### Suggestion rules
+
+Based on your last session for that exercise:
+
+- Every set at the same weight hit the same reps → **add one weight step** (Settings, default 2.5 kg / 5 lb).
+- Same weight, but later sets fell short → **get every set to your best set's reps first**.
+- Mixed weights → **beat any one set** by a rep or a step.
+- Bodyweight only → **add a rep**.
