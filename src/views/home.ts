@@ -7,7 +7,7 @@ import { href, rerender } from '../router';
 import { exercisesInDay, lastTrained } from '../split';
 import { allExercisesList } from './all';
 import { backupBanner, loadAll, type AppData } from './parts';
-import { daysEditor } from './split';
+import { daysEditor, savePendingDay } from './split';
 import type { View } from './view';
 
 // The opening screen. With a split: "What are you training today?".
@@ -47,7 +47,9 @@ function setupView(data: AppData): View {
             {
               class: 'primary',
               type: 'button',
-              onClick: () => {
+              onClick: async () => {
+                // A name typed but not yet added is saved, not thrown away.
+                if (!(await savePendingDay())) return;
                 settingUp = false;
                 void rerender(false);
               },

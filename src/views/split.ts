@@ -24,43 +24,93 @@ async function attempt(action: () => Promise<unknown>, success?: string): Promis
   }
 }
 
+const NEW_DAY_ID = 'new-day';
+
+function showDayError(message: string): void {
+  const input = document.getElementById(NEW_DAY_ID) as HTMLInputElement | null;
+  const error = document.getElementById('new-day-error');
+  if (error) error.textContent = message;
+  input?.setAttribute('aria-invalid', 'true');
+  // The inline message can sit behind the phone keyboard, so say it in a toast too.
+  toast(message);
+}
+
+let adding = false;
+
+/**
+ * Adds whatever is typed in the new-day box. Returns false if a typed name
+ * couldn't be added (the reason is shown), true otherwise, including when
+ * the box is empty. Every "Done" calls this first, so a typed day is never
+ * silently dropped.
+ */
+export async function savePendingDay(): Promise<boolean> {
+  const input = document.getElementById(NEW_DAY_ID) as HTMLInputElement | null;
+  const name = input?.value.trim() ?? '';
+  if (!name) return true;
+  if (adding) return false;
+  adding = true;
+  try {
+    await addDay(name);
+    if (input) input.value = '';
+    return true;
+  } catch (err) {
+    showDayError(err instanceof DuplicateDayError ? err.message : errorMessage(err));
+    return false;
+  } finally {
+    adding = false;
+  }
+}
+
 /**
  * The list of days with add / rename / reorder / delete. Used on the Edit
  * split screen and for first-time setup.
  */
 export function daysEditor(days: SplitDay[], exercises: Exercise[]): HTMLElement {
+  const add = async (): Promise<void> => {
+    if (!input.value.trim()) {
+      showDayError('Type a name for the day first.');
+      return;
+    }
+    if (!(await savePendingDay())) return;
+    await rerender(true);
+    // Keep the box (and its Add button) in view above the keyboard for the next name.
+    const next = document.getElementById(NEW_DAY_ID);
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'center' });
+  };
+
   const input = h('input', {
     type: 'text',
-    id: 'new-day',
+    id: NEW_DAY_ID,
     maxlength: MAX_DAY_NAME_LENGTH,
     placeholder: 'Day name',
     autocomplete: 'off',
     autocapitalize: 'words',
-    enterkeyhint: 'done',
+    enterkeyhint: 'enter',
     'aria-label': 'New day name',
+    'aria-describedby': 'new-day-error',
     'data-autofocus': days.length === 0 ? true : undefined,
     onInput: () => {
       error.textContent = '';
       input.removeAttribute('aria-invalid');
     },
+    // Some phone keyboards don't submit the form from their return key; handle it directly.
+    onKeydown: (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      void add();
+    },
+    onFocus: () => setTimeout(() => input.scrollIntoView({ block: 'center' }), 300),
   });
-  const error = h('p', { class: 'error', role: 'alert' });
+  const error = h('p', { class: 'error', role: 'alert', id: 'new-day-error' });
 
   const form = h(
     'form',
     {
       class: 'add-row',
-      onSubmit: async (e: SubmitEvent) => {
+      onSubmit: (e: SubmitEvent) => {
         e.preventDefault();
-        try {
-          await addDay(input.value);
-          await rerender(true);
-          // Keep the keyboard up for the next day name.
-          document.getElementById('new-day')?.focus();
-        } catch (err) {
-          error.textContent = err instanceof DuplicateDayError ? err.message : errorMessage(err);
-          input.setAttribute('aria-invalid', 'true');
-        }
+        void add();
       },
     },
     input,
@@ -155,7 +205,17 @@ export async function splitView(): Promise<View> {
         h('p', { class: 'muted' }, 'In the order you train them. Name them anything. Tap a day to choose its exercises.'),
         daysEditor(days, exercises),
       ),
-      h('a', { class: 'button primary', href: href({ name: 'home' }) }, 'Done'),
+      h(
+        'button',
+        {
+          class: 'primary',
+          type: 'button',
+          onClick: async () => {
+            if (await savePendingDay()) go({ name: 'home' });
+          },
+        },
+        'Done',
+      ),
     ),
   };
 }
