@@ -1052,6 +1052,20 @@ a.edit-main {
   border-bottom: 1px solid var(--ink);
 }
 
+/* "Selected" line + Add button. Once something is ticked, it sticks to the bottom of the screen. */
+.pick-bar {
+  gap: 10px;
+}
+
+.pick-bar--active {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ink);
+  background: var(--paper);
+}
+
 .pick-empty {
   padding: 16px 2px;
 }

@@ -157,8 +157,11 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
   const results = h('div', { class: 'pick-results' });
   const selected = h('p', { class: 'muted small', 'aria-live': 'polite' });
   const addButton = h('button', { class: 'primary', type: 'button', disabled: true }, 'Add selected');
+  /** Once something is ticked, sticks to the bottom of the screen so it's reachable without scrolling. */
+  const bar = h('div', { class: 'pick-bar stack' }, selected, addButton);
 
   const update = (): void => {
+    bar.classList.toggle('pick-bar--active', chosen.size > 0);
     addButton.disabled = chosen.size === 0;
     addButton.textContent = chosen.size ? `Add ${chosen.size} to ${day.name}` : 'Add selected';
     selected.textContent = chosen.size ? `Selected: ${[...chosen.values()].join(', ')}` : '';
@@ -233,7 +236,7 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
 
   render('');
   update();
-  return h('div', { class: 'stack' }, search, results, selected, addButton);
+  return h('div', { class: 'stack' }, search, results, bar);
 }
 
 export async function splitView(): Promise<View> {
