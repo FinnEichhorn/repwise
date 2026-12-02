@@ -3,6 +3,7 @@ import { DuplicateExerciseError, deleteExercise, deleteSession, renameExercise, 
 import { errorMessage, h, toast } from '../dom';
 import { displaySets, fmtNum, formatDate, formatSets, relativeDay, todayISO } from '../format';
 import { go, href, rerender, type Route } from '../router';
+import { sketchFor, sketchIcon } from '../sketches';
 import { daysContaining, exercisesDoneOn, nextExercise } from '../split';
 import {
   bestE1RM,
@@ -28,10 +29,12 @@ function prBadge(kinds: PRKind[] | undefined): HTMLElement | null {
 
 function lastTimeCard(exercise: Exercise, last: Session | undefined, settings: Settings): HTMLElement {
   const { unit } = settings;
+  const sketch = sketchIcon(sketchFor(exercise.name), 56);
   if (!last) {
     return h(
       'section',
       { class: 'card last-time' },
+      sketch,
       h('p', { class: 'eyebrow' }, 'First session'),
       h('p', null, `Enter what you do today. Next time you open ${exercise.name}, it will show here.`),
     );
@@ -40,6 +43,7 @@ function lastTimeCard(exercise: Exercise, last: Session | undefined, settings: S
   return h(
     'section',
     { class: 'card last-time', 'aria-label': 'Last time' },
+    sketch,
     h('p', { class: 'eyebrow' }, `Last time · ${relativeDay(last.date)}`, relativeDay(last.date) === formatDate(last.date) ? '' : ` (${formatDate(last.date)})`),
     h('p', { class: 'last-sets' }, formatSets(sets, unit)),
     last.note && h('p', { class: 'note' }, last.note),

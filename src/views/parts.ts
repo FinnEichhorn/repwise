@@ -2,6 +2,7 @@ import { getSettings, listDays, listExercises, listSessions } from '../db';
 import { h } from '../dom';
 import { daysBetween, displaySets, formatSets, relativeDay, todayISO } from '../format';
 import { href, type Route } from '../router';
+import { sketchFor, sketchIcon } from '../sketches';
 import { compareSessions } from '../stats';
 import type { Exercise, Session, Settings, SplitDay } from '../types';
 
@@ -57,7 +58,7 @@ export function exerciseRow(
     null,
     h(
       'a',
-      { class: `exercise-link${status ? ' with-status' : ''}`, href: href(route) },
+      { class: 'exercise-link', href: href(route) },
       status &&
         h(
           'span',
@@ -71,6 +72,7 @@ export function exerciseRow(
         h('span', { class: 'exercise-meta' }, meta),
         extra && h('span', { class: 'exercise-days' }, extra),
       ),
+      sketchIcon(sketchFor(exercise.name), 36),
     ),
   );
 }

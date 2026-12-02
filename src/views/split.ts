@@ -11,6 +11,7 @@ import { MUSCLE_GROUPS, searchBank } from '../catalog';
 import { errorMessage, h, toast } from '../dom';
 import { nameKey } from '../names';
 import { go, href, rerender } from '../router';
+import { sketchFor, sketchIcon } from '../sketches';
 import { MAX_DAY_NAME_LENGTH, exercisesInDay, moveItem } from '../split';
 import type { Exercise, SplitDay } from '../types';
 import { loadAll, moveButtons } from './parts';
@@ -183,6 +184,7 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
         box,
         h('span', { class: 'pick-name' }, options.label ?? name),
         options.tag && h('span', { class: 'pick-tag' }, options.tag),
+        sketchIcon(sketchFor(name), 36),
       ),
     );
   };

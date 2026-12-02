@@ -396,17 +396,11 @@ label,
 
 .exercise-link {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 16px;
   padding: 16px 2px;
   color: inherit;
   text-decoration: none;
-}
-
-.exercise-link.with-status {
-  flex-direction: row;
-  align-items: center;
-  gap: 16px;
 }
 
 .exercise-link:active,
@@ -415,6 +409,7 @@ label,
 }
 
 .ex-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -606,6 +601,16 @@ label,
 }
 
 /* ---- Exercise: last time and next ---- */
+
+/* The movement sketch sits top right, beside what was done last time. */
+.last-time > .sketch {
+  float: right;
+  margin: 0 0 6px 14px;
+}
+
+.last-time > .sketch + * {
+  margin-top: 0;
+}
 
 .last-time > * + * {
   margin-top: 6px;
@@ -1100,6 +1105,20 @@ a.edit-main {
   height: 20px;
   accent-color: var(--accent);
   flex: none;
+}
+
+/* Movement sketches: ink figure, the weight as the red seal. Decorative. */
+.sketch {
+  flex: none;
+  color: var(--ink);
+}
+
+.sketch-seal {
+  fill: var(--accent);
+}
+
+.sketch-red {
+  stroke: var(--accent);
 }
 
 /* ---- Toast ---- */

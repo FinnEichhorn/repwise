@@ -1,5 +1,6 @@
 import { searchBank, type BankEntry } from '../catalog';
 import { DuplicateExerciseError, addExercise } from '../db';
+import { sketchFor, sketchIcon } from '../sketches';
 import { errorMessage, h, toast } from '../dom';
 import { nameKey } from '../names';
 import { go, href } from '../router';
@@ -48,6 +49,7 @@ export function allExercisesList(data: AppData): HTMLElement {
           h('span', { class: 'exercise-name' }, entry.name),
           h('span', { class: 'exercise-meta' }, `${entry.group} · tap to add`),
         ),
+        sketchIcon(sketchFor(entry.name), 36),
       ),
     );
 
