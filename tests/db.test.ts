@@ -28,6 +28,7 @@ import {
   saveSettings,
   setDayExercises,
   setExerciseDays,
+  setCardioLog,
   setExerciseKind,
 } from '../src/db';
 import type { Session } from '../src/types';
@@ -335,6 +336,35 @@ describe('cardio', () => {
     await saveSession(cardioSession(jog.id, 'a'));
     await expect(setExerciseKind(jog.id, 'strength')).rejects.toBeInstanceOf(InvalidInputError);
     expect((await listExercises())[0]?.kind).toBe('cardio');
+  });
+
+  it('logs outdoor cardio from the bank by distance', async () => {
+    expect((await addExercise('Outdoor run')).cardioLog).toBe('distance');
+    expect((await addExercise('Treadmill run')).cardioLog).toBeUndefined();
+    const [ride] = await addExercisesToDayByName((await addDay('Cardio')).id, ['Cycling']);
+    expect(ride?.cardioLog).toBe('distance');
+  });
+
+  it('switches between speed and distance at any time, for cardio only', async () => {
+    const run = await addExercise('Treadmill run');
+    await saveSession(cardioSession(run.id, 'a'));
+    expect((await setCardioLog(run.id, 'distance')).cardioLog).toBe('distance');
+    expect((await setCardioLog(run.id, 'speed')).cardioLog).toBeUndefined();
+    const bench = await addExercise('Bench');
+    await expect(setCardioLog(bench.id, 'distance')).rejects.toBeInstanceOf(InvalidInputError);
+  });
+
+  it('drops the distance choice when an exercise becomes strength', async () => {
+    const jog = await addExercise('Outdoor run');
+    expect((await setExerciseKind(jog.id, 'strength')).cardioLog).toBeUndefined();
+  });
+
+  it('keeps logged distances through a backup round trip', async () => {
+    const run = await addExercise('Outdoor run');
+    await saveSession({ ...cardioSession(run.id, 'a'), cardio: [{ seconds: 1500, speed: 12, distance: 5 }] });
+    await importBackup(parseBackup(JSON.stringify(await exportBackup())));
+    expect((await listExercises())[0]?.cardioLog).toBe('distance');
+    expect((await listSessions())[0]?.cardio).toEqual([{ seconds: 1500, speed: 12, distance: 5 }]);
   });
 
   it('survives a backup round trip', async () => {

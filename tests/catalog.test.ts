@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISE_BANK, MUSCLE_GROUPS, kindForName, searchBank, type BankEntry } from '../src/catalog';
+import { EXERCISE_BANK, MUSCLE_GROUPS, cardioLogForName, kindForName, searchBank, type BankEntry } from '../src/catalog';
 import { nameKey } from '../src/names';
 import type { Exercise } from '../src/types';
 
@@ -63,6 +63,15 @@ describe('searchBank', () => {
     expect(searchBank('leg press', [], { bank }).create).toBeUndefined();
     expect(searchBank('leg', [], { bank }).create).toBe('leg');
     expect(searchBank('x'.repeat(61), [], { bank }).create).toBeUndefined();
+  });
+});
+
+describe('cardioLogForName', () => {
+  it('logs outdoor cardio by distance and machines with a speed readout by speed', () => {
+    expect(cardioLogForName('Outdoor run')).toBe('distance');
+    expect(cardioLogForName('cycling')).toBe('distance');
+    expect(cardioLogForName('Treadmill run')).toBe('speed');
+    expect(cardioLogForName('Morning jog')).toBe('speed');
   });
 });
 

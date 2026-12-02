@@ -112,9 +112,19 @@ export function cardioSeconds(entries: readonly CardioEntry[]): number {
   return entries.reduce((sum, e) => sum + e.seconds, 0);
 }
 
-/** Distance covered, in the speed's unit (km for km/h, miles for mph). */
+/** Distance of one part: as logged, or worked out from its speed. */
+export function partDistance(e: CardioEntry): number {
+  return e.distance ?? (e.speed * e.seconds) / 3600;
+}
+
+/** Distance covered, in km. */
 export function cardioDistance(entries: readonly CardioEntry[]): number {
-  return entries.reduce((sum, e) => sum + (e.speed * e.seconds) / 3600, 0);
+  return entries.reduce((sum, e) => sum + partDistance(e), 0);
+}
+
+/** The average speed of covering `distance` in `seconds`; 0 without a time. */
+export function speedOver(distance: number, seconds: number): number {
+  return seconds > 0 ? distance / (seconds / 3600) : 0;
 }
 
 /** Average speed over the parts that have one; 0 when none do. */
@@ -131,12 +141,17 @@ export function topSpeed(entries: readonly CardioEntry[]): number {
 export interface CardioDelta {
   seconds: number;
   speed: number;
+  distance: number;
 }
 
 /** Change from the same-numbered part last time; null when there was no such part. */
 export function compareCardio(previous: CardioEntry | undefined, current: CardioEntry): CardioDelta | null {
   if (!previous) return null;
-  return { seconds: current.seconds - previous.seconds, speed: round2(current.speed - previous.speed) };
+  return {
+    seconds: current.seconds - previous.seconds,
+    speed: round2(current.speed - previous.speed),
+    distance: round2(partDistance(current) - partDistance(previous)),
+  };
 }
 
 export type CardioMetric = 'distance' | 'time' | 'speed';

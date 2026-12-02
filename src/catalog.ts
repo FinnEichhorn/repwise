@@ -1,5 +1,5 @@
 import { cleanName, nameKey, validateName } from './names';
-import type { Exercise, ExerciseKind } from './types';
+import type { CardioLog, Exercise, ExerciseKind } from './types';
 
 // The built-in exercise bank, and search across it and the user's own
 // exercises. Bank entries only become real exercises once the user adds one.
@@ -141,6 +141,13 @@ const CARDIO_KEYS = new Set(BANK_NAMES.Cardio.map(nameKey));
 /** Cardio for the bank's cardio exercises; anything else, including names the user made up, is strength. */
 export function kindForName(name: string): ExerciseKind {
   return CARDIO_KEYS.has(nameKey(name)) ? 'cardio' : 'strength';
+}
+
+/** Cardio done outdoors or on a machine that counts distance is logged by distance; the rest by speed. */
+const DISTANCE_KEYS = new Set(['Outdoor run', 'Walk', 'Cycling', 'Rowing machine', 'Swimming'].map(nameKey));
+
+export function cardioLogForName(name: string): CardioLog {
+  return DISTANCE_KEYS.has(nameKey(name)) ? 'distance' : 'speed';
 }
 
 export interface BankSearch {

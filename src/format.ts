@@ -1,4 +1,4 @@
-import { cardioDistance, cardioSeconds, isUniform, round2 } from './stats';
+import { averageSpeed, cardioDistance, cardioSeconds, isUniform, round2 } from './stats';
 import type { CardioEntry, Session, SetEntry, Unit } from './types';
 
 export const LB_PER_KG = 2.2046226218;
@@ -51,29 +51,18 @@ export function formatSets(sets: readonly SetEntry[], unit: Unit): string {
   return sets.some((s) => s.weight > 0) ? `${list} ${unit}` : list;
 }
 
-// ---- Cardio. Speed is stored in km/h and shown in km/h or mph, following the weight unit. ----
+// ---- Cardio. Always km/h and km, whichever unit weights are in. ----
 
-export const KM_PER_MI = 1.609344;
+export const SPEED_UNIT = 'km/h';
+export const DISTANCE_UNIT = 'km';
 
-export function speedUnit(unit: Unit): 'km/h' | 'mph' {
-  return unit === 'kg' ? 'km/h' : 'mph';
-}
-
-export function distanceUnit(unit: Unit): 'km' | 'mi' {
-  return unit === 'kg' ? 'km' : 'mi';
-}
-
-/** What the user typed -> stored km/h. */
-export function speedFromDisplay(value: number, unit: Unit): number {
-  return unit === 'kg' ? value : value * KM_PER_MI;
-}
-
-/** Cardio entries converted for display, rounded the same way as weights. */
-export function displayCardio(entries: readonly CardioEntry[], unit: Unit): CardioEntry[] {
-  return entries.map((e) => ({
-    seconds: e.seconds,
-    speed: unit === 'kg' ? round2(e.speed) : Math.round((e.speed / KM_PER_MI) * 10) / 10,
-  }));
+/** Cardio entries rounded for display, the same way as weights. */
+export function displayCardio(entries: readonly CardioEntry[]): CardioEntry[] {
+  return entries.map((e) => {
+    const shown: CardioEntry = { seconds: e.seconds, speed: round2(e.speed) };
+    if (e.distance !== undefined) shown.distance = round2(e.distance);
+    return shown;
+  });
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -116,24 +105,36 @@ export function parseDuration(text: string): number | null {
 /**
  * "30 min @ 10 km/h · 5 km". Several parts are listed with the total:
  * "5 min @ 6, 20 min @ 10 km/h · 25 min · 3.83 km". Parts without a speed
- * show only their time. Expects entries already in the display unit.
+ * show only their time. Parts logged by distance read "5 km in 25 min", and
+ * end with the average speed: "5 km in 25 min · 12 km/h".
  */
-export function formatCardio(entries: readonly CardioEntry[], unit: Unit): string {
+export function formatCardio(entries: readonly CardioEntry[]): string {
   if (!entries.length) return 'Nothing logged';
-  const su = speedUnit(unit);
-  const anySpeed = entries.some((e) => e.speed > 0);
-  const part = (e: CardioEntry) => (e.speed > 0 ? `${formatDuration(e.seconds)} @ ${fmtNum(e.speed)}` : formatDuration(e.seconds));
-  const pieces = [entries.map(part).join(', ') + (anySpeed ? ` ${su}` : '')];
+  const su = SPEED_UNIT;
+  const du = DISTANCE_UNIT;
+  const anyDistance = entries.some((e) => e.distance !== undefined);
+  const anySpeed = entries.some((e) => e.distance === undefined && e.speed > 0);
+  // Logged by distance (a time-only warm-up aside): the average speed is shown at the end.
+  const byDistance = anyDistance && !anySpeed;
+  const part = (e: CardioEntry) =>
+    e.distance !== undefined
+      ? `${fmtNum(e.distance)} ${du} in ${formatDuration(e.seconds)}`
+      : e.speed > 0
+        ? `${formatDuration(e.seconds)} @ ${fmtNum(e.speed)}${anyDistance ? ` ${su}` : ''}`
+        : formatDuration(e.seconds);
+  const pieces = [entries.map(part).join(', ') + (anySpeed && !anyDistance ? ` ${su}` : '')];
   if (entries.length > 1) pieces.push(formatDuration(cardioSeconds(entries)));
   const distance = cardioDistance(entries);
-  if (distance > 0) pieces.push(`${fmtNum(distance)} ${distanceUnit(unit)}`);
+  if (distance > 0 && (entries.length > 1 || !byDistance)) pieces.push(`${fmtNum(distance)} ${du}`);
+  const speed = averageSpeed(entries);
+  if (byDistance && speed > 0) pieces.push(`${fmtNum(Math.round(speed * 10) / 10)} ${su}`);
   return pieces.join(' · ');
 }
 
 /** One line for any session: its sets, or its cardio. */
 export function formatSession(session: Session, unit: Unit): string {
   return session.cardio?.length
-    ? formatCardio(displayCardio(session.cardio, unit), unit)
+    ? formatCardio(displayCardio(session.cardio))
     : formatSets(displaySets(session.sets, unit), unit);
 }
 

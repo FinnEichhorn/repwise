@@ -1,6 +1,8 @@
-import { saveSession } from '../db';
+import { saveSession, setCardioLog } from '../db';
 import { errorMessage, h, svg, toast } from '../dom';
 import {
+  DISTANCE_UNIT,
+  SPEED_UNIT,
   displayCardio,
   displaySets,
   fmtNum,
@@ -11,23 +13,33 @@ import {
   parseDuration,
   parseNumber,
   plainDuration,
-  speedFromDisplay,
-  speedUnit,
   todayISO,
 } from '../format';
 import { newId } from '../id';
 import { rerender } from '../router';
-import { compareCardio, compareSet, detectPRs, newestFirst, round2, type PRKind } from '../stats';
+import { compareCardio, compareSet, detectPRs, newestFirst, partDistance, round2, speedOver, type PRKind } from '../stats';
 import { clearDraft, loadDraft, requestPersistence, saveDraft, type DraftRow } from '../storage';
-import { isCardio, type CardioEntry, type Exercise, type Session, type SetEntry, type Settings } from '../types';
+import {
+  cardioLogOf,
+  isCardio,
+  type CardioEntry,
+  type CardioLog,
+  type Exercise,
+  type Session,
+  type SetEntry,
+  type Settings,
+} from '../types';
 
 const MAX_SETS = 30;
 const MAX_REPS = 999;
 const MAX_WEIGHT = 2000;
-/** In the display unit, km/h or mph. */
+/** In km/h. */
 const MAX_SPEED = 100;
+/** In km. */
+const MAX_DISTANCE = 1000;
 const MAX_SECONDS = 24 * 3600;
 const SPEED_STEP = 0.5;
+const DISTANCE_STEP = 0.5;
 const SWIPE_DELETE_PX = 90;
 
 export const PR_LABEL: Record<PRKind, string> = {
@@ -82,6 +94,16 @@ interface RowKind<E> {
   store(entries: E[]): Pick<Session, 'sets' | 'cardio'>;
 }
 
+/** Set while switching speed/distance, so the redrawn form doesn't announce its own draft as restored. */
+let switchedLogBy: string | null = null;
+
+/** Cardio only: the choice between asking for speed or for distance. */
+interface LogBy<E> {
+  current: CardioLog;
+  /** The rows for each choice. */
+  kinds: Record<CardioLog, RowKind<E>>;
+}
+
 const plain = (n: number) => String(round2(n));
 const signed = (n: number) => (n > 0 ? '+' : '−');
 
@@ -134,33 +156,42 @@ function strengthRows({ unit, step }: Settings): RowKind<SetEntry> {
   };
 }
 
-function cardioRows({ unit }: Settings): RowKind<CardioEntry> {
-  const su = speedUnit(unit);
+const timeField: Field = {
+  head: 'Time (min)',
+  placeholder: 'min',
+  inputmode: 'decimal',
+  label: 'time in minutes',
+  stepLabel: 'time',
+  bump: (text, up) => plainDuration(Math.max(0, (parseDuration(text) ?? 0) + (up ? 60 : -60))),
+};
+
+/** The time box of a cardio row, and the problem with it if there is one. */
+function readTime(text: string, n: number): { seconds: number | null; problem?: [0, string] } {
+  const seconds = parseDuration(text);
+  return seconds === null || seconds <= 0 || seconds > MAX_SECONDS
+    ? { seconds, problem: [0, `Part ${n}: enter the time in minutes, e.g. 30 or 25:30.`] }
+    : { seconds };
+}
+
+/** Time and speed: a treadmill, or a bike with a speed readout. */
+function cardioRows(): RowKind<CardioEntry> {
+  const su = SPEED_UNIT;
   return {
     fields: [
-      {
-        head: 'Time (min)',
-        placeholder: 'min',
-        inputmode: 'decimal',
-        label: 'time in minutes',
-        stepLabel: 'time',
-        bump: (text, up) => plainDuration(Math.max(0, (parseDuration(text) ?? 0) + (up ? 60 : -60))),
-      },
+      timeField,
       { head: `Speed (${su})`, placeholder: su, inputmode: 'decimal', label: `speed in ${su}`, stepLabel: 'speed', bump: numberBump(SPEED_STEP) },
     ],
     noun: 'part',
     hint: 'Tap ✓ when each part is done. Add a part for a warm-up or a change of speed.',
     notePlaceholder: 'Note (optional), e.g. incline 3, felt easy',
-    entries: (session) => displayCardio(session.cardio ?? [], unit),
+    entries: (session) => displayCardio(session.cardio ?? []),
     values: (e) => [plainDuration(e.seconds), e.speed ? plain(e.speed) : ''],
     read([timeText, speedText], n) {
       const problems: [0 | 1, string][] = [];
-      const seconds = parseDuration(timeText);
+      const { seconds, problem } = readTime(timeText, n);
+      if (problem) problems.push(problem);
       // No speed is fine (a stair climber has none); it's kept as 0.
       const speed = speedText.trim() ? parseNumber(speedText) : 0;
-      if (seconds === null || seconds <= 0 || seconds > MAX_SECONDS) {
-        problems.push([0, `Part ${n}: enter the time in minutes, e.g. 30 or 25:30.`]);
-      }
       if (speed === null || speed > MAX_SPEED) problems.push([1, `Part ${n}: enter the speed, or leave it empty.`]);
       return { entry: seconds !== null && speed !== null ? { seconds, speed } : null, problems };
     },
@@ -171,18 +202,78 @@ function cardioRows({ unit }: Settings): RowKind<CardioEntry> {
       if (d.seconds) parts.push(`${signed(d.seconds)}${formatDuration(Math.abs(d.seconds))}`);
       return describe(parts, trendOf(d.speed, d.seconds));
     },
-    store: (entries) => ({ sets: [], cardio: entries.map((e) => ({ seconds: e.seconds, speed: speedFromDisplay(e.speed, unit) })) }),
+    store: (entries) => ({ sets: [], cardio: entries.map((e) => ({ seconds: e.seconds, speed: e.speed })) }),
+  };
+}
+
+/** Time and distance: an outdoor run or ride. The speed is worked out and kept alongside. */
+function distanceRows(): RowKind<CardioEntry> {
+  const du = DISTANCE_UNIT;
+  const su = SPEED_UNIT;
+  return {
+    fields: [
+      timeField,
+      { head: `Distance (${du})`, placeholder: du, inputmode: 'decimal', label: `distance in ${du}`, stepLabel: 'distance', bump: numberBump(DISTANCE_STEP) },
+    ],
+    noun: 'part',
+    hint: 'Tap ✓ when each part is done. Add a part for a warm-up or a second leg.',
+    notePlaceholder: 'Note (optional), e.g. hilly route, windy',
+    entries: (session) => displayCardio(session.cardio ?? []),
+    // A part logged by speed shows the distance it works out to.
+    values: (e) => {
+      const distance = partDistance(e);
+      return [plainDuration(e.seconds), distance > 0 ? plain(distance) : ''];
+    },
+    read([timeText, distanceText], n) {
+      const problems: [0 | 1, string][] = [];
+      const { seconds, problem } = readTime(timeText, n);
+      if (problem) problems.push(problem);
+      // No distance is fine too; the part is kept as time only.
+      const distance = distanceText.trim() ? parseNumber(distanceText) : 0;
+      if (distance === null || distance > MAX_DISTANCE) problems.push([1, `Part ${n}: enter the distance, or leave it empty.`]);
+      if (seconds === null || distance === null) return { entry: null, problems };
+      const entry: CardioEntry = distance > 0 ? { seconds, speed: speedOver(distance, seconds), distance } : { seconds, speed: 0 };
+      return { entry, problems };
+    },
+    delta(previous, current) {
+      const d = compareCardio(previous, current)!;
+      const parts: string[] = [];
+      if (d.distance) parts.push(`${signed(d.distance)}${fmtNum(Math.abs(d.distance))} ${du}`);
+      if (d.seconds) parts.push(`${signed(d.seconds)}${formatDuration(Math.abs(d.seconds))}`);
+      // Farther is ahead, and so is the same distance in less time.
+      const faster = Math.abs(d.speed) >= 0.05 ? d.speed : 0;
+      if (!d.distance && faster) parts.push(`${signed(faster)}${fmtNum(Math.abs(faster))} ${su}`);
+      return describe(parts, trendOf(d.distance, faster));
+    },
+    store: (entries) => ({
+      sets: [],
+      cardio: entries.map((e) =>
+        e.distance
+          ? { seconds: e.seconds, speed: e.speed, distance: e.distance }
+          : { seconds: e.seconds, speed: 0 },
+      ),
+    }),
   };
 }
 
 /** `dayId`: the split day being trained; new sessions are tagged with it. */
 export function logForm(exercise: Exercise, sessions: Session[], settings: Settings, dayId?: string): LogForm {
-  return isCardio(exercise)
-    ? buildForm(cardioRows(settings), exercise, sessions, settings, dayId)
-    : buildForm(strengthRows(settings), exercise, sessions, settings, dayId);
+  if (!isCardio(exercise)) return buildForm(strengthRows(settings), exercise, sessions, settings, dayId);
+  const logBy: LogBy<CardioEntry> = {
+    current: cardioLogOf(exercise),
+    kinds: { speed: cardioRows(), distance: distanceRows() },
+  };
+  return buildForm(logBy.kinds[logBy.current], exercise, sessions, settings, dayId, logBy);
 }
 
-function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[], settings: Settings, dayId?: string): LogForm {
+function buildForm<E>(
+  kind: RowKind<E>,
+  exercise: Exercise,
+  sessions: Session[],
+  settings: Settings,
+  dayId?: string,
+  logBy?: LogBy<E>,
+): LogForm {
   const { unit } = settings;
   const { noun } = kind;
   const Noun = noun[0]!.toUpperCase() + noun.slice(1);
@@ -200,7 +291,12 @@ function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[],
   let note = '';
 
   const exerciseKind = exercise.kind ?? 'strength';
-  const draft = loadDraft(exercise.id, unit, exerciseKind);
+  const cardioLog = logBy?.current;
+  const draft = loadDraft(exercise.id, unit, exerciseKind, cardioLog);
+  /** Whether there's a draft to carry over when switching between speed and distance. */
+  let drafted = !!draft;
+  const justSwitched = switchedLogBy === exercise.id;
+  switchedLogBy = null;
   if (draft && draft.rows.length) {
     rows = draft.rows;
     date = isISODate(draft.date) ? draft.date : today;
@@ -209,7 +305,7 @@ function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[],
 
   // ---- Elements ----
   const heading = h('h2', null, 'Log today');
-  const notice = h('div', { class: 'notice', hidden: !draft });
+  const notice = h('div', { class: 'notice', hidden: !draft || justSwitched });
   // Shown until the first row is ticked, so it's clear what the tick buttons are for.
   const hint = h('p', { class: 'set-hint' }, kind.hint);
   const updateHint = () => {
@@ -234,8 +330,53 @@ function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[],
 
   function persistDraft(): void {
     if (editing) return;
-    saveDraft(exercise.id, { unit, kind: exerciseKind, date, rows, note });
+    drafted = true;
+    saveDraft(exercise.id, { unit, kind: exerciseKind, ...(cardioLog ? { cardioLog } : {}), date, rows, note });
   }
+
+  /**
+   * Speed | Distance, for cardio. Switching keeps what's typed, converted
+   * where there's a time to convert with, then redraws the screen.
+   */
+  const logByEl = logBy
+    ? h(
+        'div',
+        { class: 'log-by' },
+        h('span', { class: 'muted small', id: 'log-by-label' }, 'Log by'),
+        h(
+          'div',
+          { class: 'segmented', role: 'radiogroup', 'aria-labelledby': 'log-by-label' },
+          ...(['speed', 'distance'] as const).map((choice) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                role: 'radio',
+                'aria-checked': String(choice === logBy.current),
+                onClick: async () => {
+                  if (choice === logBy.current) return;
+                  const next = logBy.kinds[choice];
+                  const converted = rows.map((row): DraftRow => {
+                    const { entry, problems } = kind.read(row.values, 1);
+                    return { values: entry && !problems.length ? next.values(entry) : [row.values[0], ''], done: row.done };
+                  });
+                  try {
+                    await setCardioLog(exercise.id, choice);
+                  } catch (err) {
+                    toast(`Couldn’t change: ${errorMessage(err)}`);
+                    return;
+                  }
+                  if (drafted) saveDraft(exercise.id, { unit, kind: exerciseKind, cardioLog: choice, date, rows: converted, note });
+                  switchedLogBy = exercise.id;
+                  void rerender(true);
+                },
+              },
+              choice === 'speed' ? 'Speed' : 'Distance',
+            ),
+          ),
+        ),
+      )
+    : null;
 
   function deltaText(i: number): { text: string; trend: Trend } | null {
     const { entry, problems } = kind.read(rows[i]!.values, i + 1);
@@ -439,6 +580,7 @@ function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[],
     heading.textContent = 'Log today';
     saveButton.textContent = 'Save session';
     cancelButton.hidden = true;
+    if (logByEl) logByEl.hidden = false;
     notice.hidden = true;
     error.textContent = '';
     renderRows();
@@ -511,6 +653,7 @@ function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[],
     { class: 'card log-form', novalidate: true, onSubmit: submit },
     h('div', { class: 'row-between' }, heading, h('label', { class: 'date-field' }, h('span', { class: 'sr-only' }, 'Date'), dateInput)),
     notice,
+    logByEl,
     h(
       'div',
       { class: 'sets-head', 'aria-hidden': 'true' },
@@ -542,6 +685,8 @@ function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[],
       heading.textContent = `Edit ${formatDate(session.date)}`;
       saveButton.textContent = 'Update session';
       cancelButton.hidden = false;
+      // A past session is corrected the way the exercise is logged now; switching mid-edit would lose the edit.
+      if (logByEl) logByEl.hidden = true;
       notice.hidden = true;
       error.textContent = '';
       renderRows();

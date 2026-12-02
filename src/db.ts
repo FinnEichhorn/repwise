@@ -1,10 +1,18 @@
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from './backup';
 import { APP_ID, APP_NAME } from './brand';
-import { kindForName } from './catalog';
+import { cardioLogForName, kindForName } from './catalog';
 import { newId } from './id';
 import { cleanName, nameKey, validateName } from './names';
 import { sortDays, validateDayName, withMembership } from './split';
-import { DEFAULT_SETTINGS, type Exercise, type ExerciseKind, type Session, type Settings, type SplitDay } from './types';
+import {
+  DEFAULT_SETTINGS,
+  type CardioLog,
+  type Exercise,
+  type ExerciseKind,
+  type Session,
+  type Settings,
+  type SplitDay,
+} from './types';
 
 // All data lives in the browser's IndexedDB on this device.
 
@@ -157,9 +165,14 @@ function checkName(name: string): void {
   if (error) throw new InvalidInputError(error);
 }
 
-/** Strength exercises are stored without a kind, the same as before cardio existed. */
+/** The kind and, for cardio, how it's logged. Strength is stored without a kind, as before cardio existed. */
+function kindFields(name: string, kind: ExerciseKind): Pick<Exercise, 'kind' | 'cardioLog'> {
+  if (kind !== 'cardio') return {};
+  return cardioLogForName(name) === 'distance' ? { kind, cardioLog: 'distance' } : { kind };
+}
+
 function newExercise(name: string, kind: ExerciseKind, createdAt: string): Exercise {
-  return { id: newId(), name: cleanName(name), nameKey: nameKey(name), ...(kind === 'cardio' ? { kind } : {}), createdAt };
+  return { id: newId(), name: cleanName(name), nameKey: nameKey(name), ...kindFields(name, kind), createdAt };
 }
 
 /**
@@ -208,8 +221,24 @@ export async function setExerciseKind(id: string, kind: ExerciseKind): Promise<E
   if ((await listSessions(id)).length) {
     throw new InvalidInputError('This exercise already has sessions, so it can’t switch between strength and cardio.');
   }
-  const { kind: _old, ...rest } = exercise;
-  const changed: Exercise = kind === 'cardio' ? { ...rest, kind } : rest;
+  const { kind: _old, cardioLog: _log, ...rest } = exercise;
+  const changed: Exercise = { ...rest, ...kindFields(exercise.name, kind) };
+  await withTx(['exercises'], 'readwrite', (tx) => {
+    tx.objectStore('exercises').put(changed);
+  });
+  return changed;
+}
+
+/**
+ * Whether a cardio exercise asks for speed or distance. Allowed at any time:
+ * each logged part keeps what it was logged with.
+ */
+export async function setCardioLog(id: string, log: CardioLog): Promise<Exercise> {
+  const exercise = await getExercise(id);
+  if (!exercise) throw new InvalidInputError('That exercise no longer exists.');
+  if (exercise.kind !== 'cardio') throw new InvalidInputError('Only cardio exercises are logged by speed or distance.');
+  const { cardioLog: _old, ...rest } = exercise;
+  const changed: Exercise = log === 'distance' ? { ...rest, cardioLog: log } : rest;
   await withTx(['exercises'], 'readwrite', (tx) => {
     tx.objectStore('exercises').put(changed);
   });

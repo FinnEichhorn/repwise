@@ -1,5 +1,5 @@
 import { APP_ID } from './brand';
-import type { ExerciseKind, Unit } from './types';
+import type { CardioLog, ExerciseKind, Unit } from './types';
 
 // Browser-storage helpers that sit outside the database.
 
@@ -34,7 +34,7 @@ export async function isPersisted(): Promise<boolean | null> {
 // localStorage means locking the phone between sets never loses it.
 
 export interface DraftRow {
-  /** What was typed in the row's two boxes: weight and reps, or time and speed. */
+  /** What was typed in the row's two boxes: weight and reps, or time and speed (or distance). */
   values: [string, string];
   done: boolean;
 }
@@ -44,6 +44,8 @@ export interface Draft {
   unit: Unit;
   /** Absent in drafts saved before cardio existed, which were all strength. */
   kind?: ExerciseKind;
+  /** For cardio, whether the second box held speed or distance. Absent means speed. */
+  cardioLog?: CardioLog;
   date: string;
   rows: DraftRow[];
   note: string;
@@ -62,7 +64,7 @@ function readRow(row: unknown): DraftRow {
 }
 
 /** The unsaved draft for an exercise, if it is recent and typed in `unit` for this kind of exercise. */
-export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind): Draft | null {
+export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind, cardioLog: CardioLog = 'speed'): Draft | null {
   try {
     const raw = localStorage.getItem(draftKey(exerciseId));
     if (!raw) return null;
@@ -71,6 +73,7 @@ export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind): D
       !Array.isArray(draft.rows) ||
       draft.unit !== unit ||
       (draft.kind ?? 'strength') !== kind ||
+      (draft.cardioLog ?? 'speed') !== cardioLog ||
       Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS
     ) {
       clearDraft(exerciseId);

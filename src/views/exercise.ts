@@ -10,15 +10,15 @@ import {
 } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import {
+  DISTANCE_UNIT,
+  SPEED_UNIT,
   displayCardio,
   displaySets,
-  distanceUnit,
   fmtNum,
   formatDate,
   formatDuration,
   formatSession,
   relativeDay,
-  speedUnit,
   todayISO,
 } from '../format';
 import { go, href, rerender, type Route } from '../router';
@@ -176,9 +176,9 @@ function strengthProgress(sessions: Session[], unit: Unit): HTMLElement {
 }
 
 function cardioProgress(sessions: Session[], unit: Unit): HTMLElement {
-  const su = speedUnit(unit);
-  const du = distanceUnit(unit);
-  const entries = (s: Session) => displayCardio(s.cardio ?? [], unit);
+  const su = SPEED_UNIT;
+  const du = DISTANCE_UNIT;
+  const entries = (s: Session) => displayCardio(s.cardio ?? []);
   const anySpeed = sessions.some((s) => topSpeed(s.cardio ?? []) > 0);
   const metric = (label: string, name: string, id: CardioMetric, valueLabel: (v: number) => string): ChartMetric => ({
     label,
@@ -374,7 +374,7 @@ function manageCard(exercise: Exercise, sessionCount: number, back: Route, day: 
             onClick: async () => {
               try {
                 await setExerciseKind(exercise.id, isCardio(exercise) ? 'strength' : 'cardio');
-                toast(isCardio(exercise) ? 'Now logged as weight × reps' : 'Now logged as time and speed');
+                toast(isCardio(exercise) ? 'Now logged as weight × reps' : 'Now logged as cardio');
                 rerender(true);
               } catch (error) {
                 toast(`Couldn’t change: ${errorMessage(error)}`);

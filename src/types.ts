@@ -6,15 +6,24 @@ export interface SetEntry {
   reps: number;
 }
 
-/** One stretch of cardio at a steady pace. Speed is always stored in km/h; 0 means not recorded. */
+/**
+ * One stretch of cardio. Speed is always stored in km/h; 0 means not
+ * recorded. A part logged by distance (an outdoor run) also keeps the
+ * distance, in km, and its speed is the average worked out from it.
+ */
 export interface CardioEntry {
   /** Whole seconds. */
   seconds: number;
   speed: number;
+  /** Km, when the part was logged by distance rather than speed. */
+  distance?: number;
 }
 
-/** Strength exercises log weight × reps; cardio logs time and speed. */
+/** Strength exercises log weight × reps; cardio logs time and speed, or time and distance. */
 export type ExerciseKind = 'strength' | 'cardio';
+
+/** What a cardio exercise asks for besides time: speed (a treadmill) or distance (an outdoor run). */
+export type CardioLog = 'speed' | 'distance';
 
 export interface Exercise {
   id: string;
@@ -24,11 +33,17 @@ export interface Exercise {
   nameKey: string;
   /** Absent means strength, so exercises saved before cardio existed need no change. */
   kind?: ExerciseKind;
+  /** Cardio only. Absent means speed. */
+  cardioLog?: CardioLog;
   createdAt: string;
 }
 
 export function isCardio(exercise: Pick<Exercise, 'kind'>): boolean {
   return exercise.kind === 'cardio';
+}
+
+export function cardioLogOf(exercise: Pick<Exercise, 'cardioLog'>): CardioLog {
+  return exercise.cardioLog === 'distance' ? 'distance' : 'speed';
 }
 
 export interface Session {

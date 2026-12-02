@@ -13,7 +13,11 @@ import {
 } from './types';
 
 export const BACKUP_APP = APP_ID;
-/** v1: exercises and sessions. v2: adds the user's split days. v3: adds cardio exercises. */
+/**
+ * v1: exercises and sessions. v2: adds the user's split days. v3: adds cardio
+ * exercises; cardio logged by distance came later as optional fields, which
+ * older copies of the app ignore (each part still has its speed).
+ */
 export const BACKUP_VERSION = 3;
 const READABLE_VERSIONS = [1, 2, 3];
 
@@ -57,10 +61,12 @@ function parseSet(value: unknown, where: string): SetEntry {
 
 function parseCardio(value: unknown, where: string): CardioEntry {
   if (!isRecord(value)) fail(`${where} is not valid.`);
-  const { seconds, speed } = value;
+  const { seconds, speed, distance } = value;
   if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds <= 0) fail(`${where} has an invalid time.`);
   if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0) fail(`${where} has an invalid speed.`);
-  return { seconds, speed };
+  if (distance === undefined) return { seconds, speed };
+  if (typeof distance !== 'number' || !Number.isFinite(distance) || distance <= 0) fail(`${where} has an invalid distance.`);
+  return { seconds, speed, distance };
 }
 
 function parseSettings(value: unknown): Settings {
@@ -109,6 +115,7 @@ export function parseBackup(text: string): Backup {
     const exercise: Exercise = { id, name: cleanName(rawName), nameKey: key, createdAt: str(raw.createdAt, `${where} createdAt`) };
     if (raw.kind === 'cardio') exercise.kind = 'cardio';
     else if (raw.kind !== undefined && raw.kind !== 'strength') fail(`${where} has an unknown kind.`);
+    if (exercise.kind === 'cardio' && raw.cardioLog === 'distance') exercise.cardioLog = 'distance';
     return exercise;
   });
   const cardioIds = new Set(exercises.filter((e) => e.kind === 'cardio').map((e) => e.id));

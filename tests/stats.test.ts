@@ -13,6 +13,8 @@ import {
   lastSession,
   metricValue,
   newestFirst,
+  partDistance,
+  speedOver,
   topSet,
   topSpeed,
   totalReps,
@@ -185,8 +187,30 @@ describe('cardio', () => {
   });
 
   it('compares a part with the same part last time', () => {
-    expect(compareCardio({ seconds: 1800, speed: 10 }, { seconds: 1860, speed: 10.5 })).toEqual({ seconds: 60, speed: 0.5 });
+    expect(compareCardio({ seconds: 1800, speed: 10 }, { seconds: 1860, speed: 10.5 })).toEqual({ seconds: 60, speed: 0.5, distance: 0.42 });
     expect(compareCardio(undefined, { seconds: 1800, speed: 10 })).toBeNull();
+  });
+
+  it('uses a logged distance as it is, and works out its speed', () => {
+    expect(speedOver(5, 1500)).toBe(12); // 5 km in 25 min
+    expect(speedOver(5, 0)).toBe(0);
+    const run = { seconds: 1513, speed: speedOver(5, 1513), distance: 5 };
+    expect(partDistance(run)).toBe(5);
+    expect(cardioDistance([run, { seconds: 600, speed: 6 }])).toBeCloseTo(6, 6);
+    expect(cardioMetricValue([run], 'distance')).toBe(5);
+    expect(averageSpeed([run])).toBeCloseTo(11.897, 3);
+  });
+
+  it('compares distances whether the last part was logged by speed or by distance', () => {
+    const lastTime = { seconds: 1800, speed: 10 }; // 5 km
+    const today = { seconds: 1800, speed: speedOver(5.5, 1800), distance: 5.5 };
+    expect(compareCardio(lastTime, today)).toMatchObject({ seconds: 0, distance: 0.5 });
+  });
+
+  it('finds a farthest-distance record from logged distances', () => {
+    const first: Session = { ...session('2026-11-01', []), cardio: [{ seconds: 1800, speed: 10, distance: 5 }] };
+    const farther: Session = { ...session('2026-11-02', []), cardio: [{ seconds: 2400, speed: 10, distance: 6.6 }] };
+    expect(detectPRs([first, farther]).get(farther.id)).toEqual(['distance', 'time']);
   });
 
   it('finds distance, time and speed records', () => {

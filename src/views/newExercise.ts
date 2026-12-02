@@ -40,7 +40,8 @@ export async function newExerciseView(dayId?: string): Promise<View> {
   function setKind(k: ExerciseKind): void {
     kind = k;
     for (const b of kindButtons.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.kind === k));
-    kindHint.textContent = k === 'cardio' ? 'Log time and speed instead of weight × reps.' : 'Log weight × reps for each set.';
+    kindHint.textContent =
+      k === 'cardio' ? 'Log time with speed or distance instead of weight × reps.' : 'Log weight × reps for each set.';
   }
   setKind(kind);
 

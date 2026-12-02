@@ -3,7 +3,6 @@ import {
   daysBetween,
   displayCardio,
   displaySets,
-  distanceUnit,
   fmtNum,
   formatCardio,
   formatDuration,
@@ -17,8 +16,6 @@ import {
   parseNumber,
   plainDuration,
   relativeDay,
-  speedFromDisplay,
-  speedUnit,
   toDisplay,
   todayISO,
 } from '../src/format';
@@ -131,13 +128,9 @@ describe('names', () => {
 });
 
 describe('cardio formatting', () => {
-  it('converts speed between km/h and mph, following the weight unit', () => {
-    expect(speedUnit('kg')).toBe('km/h');
-    expect(speedUnit('lb')).toBe('mph');
-    expect(distanceUnit('lb')).toBe('mi');
-    expect(speedFromDisplay(10, 'kg')).toBe(10);
-    expect(speedFromDisplay(6, 'lb')).toBeCloseTo(9.656, 3);
-    expect(displayCardio([{ seconds: 600, speed: 9.656064 }], 'lb')).toEqual([{ seconds: 600, speed: 6 }]);
+  it('rounds cardio for display, without converting it', () => {
+    expect(displayCardio([{ seconds: 600, speed: 9.656064 }])).toEqual([{ seconds: 600, speed: 9.66 }]);
+    expect(displayCardio([{ seconds: 1513, speed: 11.8968, distance: 5.004 }])).toEqual([{ seconds: 1513, speed: 11.9, distance: 5 }]);
   });
 
   it.each([
@@ -174,18 +167,52 @@ describe('cardio formatting', () => {
   });
 
   it('summarises one part, several parts, and parts without a speed', () => {
-    expect(formatCardio([{ seconds: 1800, speed: 10 }], 'kg')).toBe('30 min @ 10 km/h · 5 km');
+    expect(formatCardio([{ seconds: 1800, speed: 10 }])).toBe('30 min @ 10 km/h · 5 km');
     expect(
       formatCardio(
         [
           { seconds: 300, speed: 6 },
           { seconds: 1200, speed: 10 },
         ],
-        'kg',
       ),
     ).toBe('5 min @ 6, 20 min @ 10 km/h · 25 min · 3.83 km');
-    expect(formatCardio([{ seconds: 1200, speed: 0 }], 'kg')).toBe('20 min');
-    expect(formatCardio([{ seconds: 1800, speed: 6 }], 'lb')).toBe('30 min @ 6 mph · 3 mi');
+    expect(formatCardio([{ seconds: 1200, speed: 0 }])).toBe('20 min');
+  });
+
+  it('summarises parts logged by distance, ending with the average speed', () => {
+    expect(formatCardio([{ seconds: 1500, speed: 12, distance: 5 }])).toBe('5 km in 25 min · 12 km/h');
+    expect(
+      formatCardio(
+        [
+          { seconds: 300, speed: 6, distance: 0.5 },
+          { seconds: 1500, speed: 12, distance: 5 },
+        ],
+      ),
+    ).toBe('0.5 km in 5 min, 5 km in 25 min · 30 min · 5.5 km · 11 km/h');
+    // A part logged by speed next to one logged by distance keeps its speed.
+    expect(
+      formatCardio(
+        [
+          { seconds: 300, speed: 6 },
+          { seconds: 1500, speed: 12, distance: 5 },
+        ],
+      ),
+    ).toBe('5 min @ 6 km/h, 5 km in 25 min · 30 min · 5.5 km');
+    // A warm-up with only a time doesn't count towards the average speed.
+    expect(
+      formatCardio(
+        [
+          { seconds: 300, speed: 0 },
+          { seconds: 1500, speed: 12, distance: 5 },
+        ],
+      ),
+    ).toBe('5 min, 5 km in 25 min · 30 min · 5 km · 12 km/h');
+  });
+
+  it('keeps cardio in km/h and km when weights are in pounds', () => {
+    const base = { id: 's', exerciseId: 'e', date: '2026-11-01', createdAt: 'x' };
+    expect(formatSession({ ...base, sets: [], cardio: [{ seconds: 1800, speed: 10 }] }, 'lb')).toBe('30 min @ 10 km/h · 5 km');
+    expect(formatSession({ ...base, sets: [], cardio: [{ seconds: 1500, speed: 12, distance: 5 }] }, 'lb')).toBe('5 km in 25 min · 12 km/h');
   });
 
   it('formats any session by what it holds', () => {

@@ -662,6 +662,21 @@ label,
   display: none;
 }
 
+/* Cardio: log by speed or by distance. */
+.log-by {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.log-by[hidden] {
+  display: none;
+}
+
+.log-by .segmented {
+  flex: 1;
+}
+
 .sets-head,
 .set-row {
   display: grid;

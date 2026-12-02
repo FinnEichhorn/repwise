@@ -110,6 +110,14 @@ describe('parseBackup with cardio (v3)', () => {
     expect(backup.sessions[0]).toMatchObject({ sets: [], cardio: [{ seconds: 1800, speed: 10 }] });
   });
 
+  it('reads parts logged by distance, and exercises logged by distance', () => {
+    const data = withCardio({ sets: [], cardio: [{ seconds: 1500, speed: 12, distance: 5 }] });
+    data.exercises[0] = { ...data.exercises[0]!, cardioLog: 'distance' } as (typeof data.exercises)[number];
+    const backup = parse(data);
+    expect(backup.exercises[0]?.cardioLog).toBe('distance');
+    expect(backup.sessions[0]?.cardio).toEqual([{ seconds: 1500, speed: 12, distance: 5 }]);
+  });
+
   it('keeps strength exercises without a kind', () => {
     expect(parse(valid()).exercises[0]?.kind).toBeUndefined();
     expect(parse({ ...valid(), exercises: [{ ...valid().exercises[0], kind: 'strength' }] }).exercises[0]?.kind).toBeUndefined();
@@ -121,6 +129,8 @@ describe('parseBackup with cardio (v3)', () => {
     ['a cardio session with only sets', withCardio({ sets: [{ weight: 60, reps: 8 }] })],
     ['a zero time', withCardio({ cardio: [{ seconds: 0, speed: 10 }] })],
     ['a negative speed', withCardio({ cardio: [{ seconds: 60, speed: -1 }] })],
+    ['a zero distance', withCardio({ cardio: [{ seconds: 60, speed: 0, distance: 0 }] })],
+    ['a distance that is not a number', withCardio({ cardio: [{ seconds: 60, speed: 1, distance: '5' }] })],
   ])('rejects %s', (_label, data) => {
     expect(() => parse(data)).toThrow(BackupFormatError);
   });
