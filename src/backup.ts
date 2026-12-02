@@ -56,7 +56,8 @@ function parseSet(value: unknown, where: string): SetEntry {
   const { weight, reps } = value;
   if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) fail(`${where} has an invalid weight.`);
   if (typeof reps !== 'number' || !Number.isInteger(reps) || reps < 0) fail(`${where} has an invalid rep count.`);
-  return { weight, reps };
+  if (value.warmup !== undefined && value.warmup !== true) fail(`${where} has an invalid warm-up mark.`);
+  return value.warmup ? { weight, reps, warmup: true } : { weight, reps };
 }
 
 function parseCardio(value: unknown, where: string): CardioEntry {

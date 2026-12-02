@@ -225,3 +225,25 @@ describe('cardio', () => {
     expect(prs.get(same.id)).toBeUndefined();
   });
 });
+
+describe('warm-up sets', () => {
+  const w = (weight: number, reps: number): SetEntry => ({ weight, reps, warmup: true });
+
+  it('are left out of every metric', () => {
+    const mixed = [w(100, 5), ...sets([60, 8], [60, 8])];
+    expect(metricValue(mixed, 'top')).toBe(60);
+    expect(metricValue(mixed, 'e1rm')).toBe(76);
+    expect(metricValue(mixed, 'volume')).toBe(960);
+    expect(metricValue(mixed, 'reps')).toBe(16);
+  });
+
+  it('never set a PR, and a session of only warm-ups is skipped', () => {
+    const prs = detectPRs([
+      session('2026-11-01', sets([60, 8])),
+      session('2026-11-03', [w(80, 5), ...sets([60, 8])]),
+      session('2026-11-05', [w(90, 3)]),
+      session('2026-11-07', sets([62.5, 8])),
+    ]);
+    expect([...prs.values()]).toEqual([['weight', 'e1rm']]);
+  });
+});

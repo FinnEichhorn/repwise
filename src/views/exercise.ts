@@ -35,6 +35,7 @@ import {
   oldestFirst,
   topSet,
   topSpeed,
+  workingSets,
   type CardioMetric,
   type Metric,
   type PRKind,
@@ -153,7 +154,7 @@ const STRENGTH_METRICS: { id: Metric; label: string; name: string }[] = [
 ];
 
 function strengthProgress(sessions: Session[], unit: Unit): HTMLElement {
-  const bodyweightOnly = sessions.every((s) => s.sets.every((set) => set.weight === 0));
+  const bodyweightOnly = sessions.every((s) => workingSets(s.sets).every((set) => set.weight === 0));
   const metrics: ChartMetric[] = STRENGTH_METRICS.filter((m) => !bodyweightOnly || m.id === 'reps').map((m) => ({
     label: m.label,
     name: m.name,
@@ -161,7 +162,7 @@ function strengthProgress(sessions: Session[], unit: Unit): HTMLElement {
     valueLabel: (v) => (m.id === 'reps' ? `${v} reps` : `${fmtNum(v)} ${unit}`),
   }));
 
-  const allSets = sessions.flatMap((s) => displaySets(s.sets, unit));
+  const allSets = sessions.flatMap((s) => workingSets(displaySets(s.sets, unit)));
   const best = topSet(allSets);
   const bestE1 = bestE1RM(allSets);
   const summary = h(
@@ -170,7 +171,7 @@ function strengthProgress(sessions: Session[], unit: Unit): HTMLElement {
     stat('Sessions', String(sessions.length)),
     best && !bodyweightOnly && stat('Heaviest set', `${fmtNum(best.weight)} ${unit} × ${best.reps}`),
     bestE1 > 0 && stat('Best est. 1RM', `${fmtNum(bestE1)} ${unit}`),
-    bodyweightOnly && stat('Most reps in a set', String(Math.max(...allSets.map((s) => s.reps)))),
+    bodyweightOnly && allSets.length > 0 && stat('Most reps in a set', String(Math.max(...allSets.map((s) => s.reps)))),
   );
   return progressCard(sessions, unit, metrics, summary);
 }

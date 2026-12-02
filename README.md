@@ -8,6 +8,8 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 - **Open the app, pick a day.** The opening screen asks what you're training today. The day screen lists its exercises in your order, ticks them off as you log them, and after each one offers **Next: …**.
 - **Last time, front and centre.** Opening an exercise shows exactly what you did in your previous session.
 - **Different weight per set.** Each set is its own row (weight and reps) with −/+ buttons. The form starts pre-filled with last session's sets, and each row shows how it compares with the same set last time.
+- **Warm-up sets.** Tap a set's number to mark it as a warm-up (it shows **W**). Warm-ups are kept and pre-filled next time, but left out of the charts, PRs and volume, and they're compared with last time's warm-ups only.
+- **History.** Every workout by date, with the split days trained and what you did on each exercise (Home → History).
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
 - **Cardio too.** Cardio exercises (treadmill, bike, rower and more in the exercise bank, or any exercise you mark as cardio) log time and speed instead of weight and reps. Add a part for a warm-up or a change of speed; distance is worked out for you, and the chart shows distance, time or average speed. For an outdoor run or ride, switch the exercise to **Log by: Distance** and enter time and distance instead; the average speed is worked out from them. Outdoor run, Walk, Cycling, Rowing machine and Swimming from the bank start out logged by distance.
 - **Works offline** once it's been opened, and installs to your phone's home screen like an app.

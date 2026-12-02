@@ -1,4 +1,4 @@
-import { averageSpeed, cardioDistance, cardioSeconds, isUniform, round2 } from './stats';
+import { averageSpeed, cardioDistance, cardioSeconds, isUniform, round2, workingSets } from './stats';
 import type { CardioEntry, Session, SetEntry, Unit } from './types';
 
 export const LB_PER_KG = 2.2046226218;
@@ -18,10 +18,14 @@ export function fromDisplay(value: number, unit: Unit): number {
  * pounds round to 0.1 so converted weights read 154.3, not 154.32.
  */
 export function displaySets(sets: readonly SetEntry[], unit: Unit): SetEntry[] {
-  return sets.map((s) => ({
-    weight: unit === 'kg' ? round2(s.weight) : Math.round(toDisplay(s.weight, unit) * 10) / 10,
-    reps: s.reps,
-  }));
+  return sets.map((s) => {
+    const shown: SetEntry = {
+      weight: unit === 'kg' ? round2(s.weight) : Math.round(toDisplay(s.weight, unit) * 10) / 10,
+      reps: s.reps,
+    };
+    if (s.warmup) shown.warmup = true;
+    return shown;
+  });
 }
 
 const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -37,11 +41,19 @@ export function formatWeight(weight: number, unit: Unit): string {
 
 /**
  * Identical sets are shortened ("3 × 8 @ 60 kg"); varied ones are listed
- * ("60×8 · 65×6 · 70×5 kg"). Expects sets already in the display unit.
+ * ("60×8 · 65×6 · 70×5 kg"). Warm-ups are only counted:
+ * "3 × 8 @ 60 kg (+2 warm-up)". Expects sets already in the display unit.
  */
-export function formatSets(sets: readonly SetEntry[], unit: Unit): string {
-  const first = sets[0];
-  if (!first) return 'No sets';
+export function formatSets(all: readonly SetEntry[], unit: Unit): string {
+  const sets = workingSets(all);
+  const warmups = all.length - sets.length;
+  if (!sets.length) return warmups ? `${warmups} warm-up set${warmups === 1 ? '' : 's'}` : 'No sets';
+  const working = workingSetsText(sets, unit);
+  return warmups ? `${working} (+${warmups} warm-up)` : working;
+}
+
+function workingSetsText(sets: readonly SetEntry[], unit: Unit): string {
+  const first = sets[0]!;
   if (isUniform(sets)) {
     return first.weight === 0
       ? `${sets.length} × ${first.reps} · bodyweight`
@@ -171,6 +183,17 @@ export function formatDate(iso: string, today: string = todayISO()): string {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** "Tue 1 Dec", with the year when it isn't this year: "Fri, 13 Dec 2024". */
+export function weekdayDate(iso: string, today: string = todayISO()): string {
+  return new Date(utcDay(iso)).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
     timeZone: 'UTC',
   });
 }

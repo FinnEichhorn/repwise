@@ -4,6 +4,8 @@ export type Unit = 'kg' | 'lb';
 export interface SetEntry {
   weight: number;
   reps: number;
+  /** A warm-up set: shown, but left out of progress, records and volume. Absent means a working set. */
+  warmup?: true;
 }
 
 /**

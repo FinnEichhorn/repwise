@@ -135,3 +135,16 @@ describe('parseBackup with cardio (v3)', () => {
     expect(() => parse(data)).toThrow(BackupFormatError);
   });
 });
+
+describe('parseBackup with warm-up sets', () => {
+  it('keeps warm-up marks', () => {
+    const data = valid();
+    data.sessions[0]!.sets = [{ weight: 40, reps: 8, warmup: true } as never, { weight: 60, reps: 8 }];
+    expect(parse(data).sessions[0]!.sets).toEqual([{ weight: 40, reps: 8, warmup: true }, { weight: 60, reps: 8 }]);
+  });
+  it('rejects a malformed warm-up mark', () => {
+    const data = valid();
+    data.sessions[0]!.sets = [{ weight: 40, reps: 8, warmup: 'yes' } as never];
+    expect(() => parse(data)).toThrow(BackupFormatError);
+  });
+});

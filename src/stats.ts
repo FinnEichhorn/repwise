@@ -5,6 +5,11 @@ import type { CardioEntry, Session, SetEntry } from './types';
 
 const EPSILON = 1e-9;
 
+/** The sets that count: everything but warm-ups. */
+export function workingSets(sets: readonly SetEntry[]): SetEntry[] {
+  return sets.filter((s) => !s.warmup);
+}
+
 export function volume(sets: readonly SetEntry[]): number {
   return sets.reduce((sum, s) => sum + s.weight * s.reps, 0);
 }
@@ -75,7 +80,7 @@ function recordValues(session: Session): [PRKind, number][] | null {
       ['speed', topSpeed(cardio)],
     ];
   }
-  const sets = session.sets;
+  const sets = workingSets(session.sets);
   if (sets.length === 0) return null;
   return [
     ['weight', topSet(sets)?.weight ?? 0],
@@ -181,7 +186,9 @@ export function compareSet(previous: SetEntry | undefined, current: SetEntry): S
 
 export type Metric = 'top' | 'e1rm' | 'volume' | 'reps';
 
-export function metricValue(sets: readonly SetEntry[], metric: Metric): number {
+/** Warm-ups are left out. */
+export function metricValue(all: readonly SetEntry[], metric: Metric): number {
+  const sets = workingSets(all);
   switch (metric) {
     case 'top':
       return topSet(sets)?.weight ?? 0;

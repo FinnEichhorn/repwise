@@ -9,6 +9,7 @@ import { href, parseRoute, setRenderer, type Route } from './router';
 import { allView } from './views/allView';
 import { dayView } from './views/day';
 import { exerciseView } from './views/exercise';
+import { historyView } from './views/history';
 import { homeView } from './views/home';
 import { newExerciseView } from './views/newExercise';
 import { settingsView } from './views/settings';
@@ -23,6 +24,8 @@ function load(route: Route): Promise<View> {
       return homeView();
     case 'all':
       return allView();
+    case 'history':
+      return historyView();
     case 'day':
       return dayView(route.dayId);
     case 'exercise':

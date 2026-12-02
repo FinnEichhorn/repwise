@@ -92,6 +92,8 @@ interface RowKind<E> {
   delta(previous: E, current: E): { text: string; trend: Trend };
   /** The session fields to save, converted to the stored units. */
   store(entries: E[]): Pick<Session, 'sets' | 'cardio'>;
+  /** Strength only: reading and setting the warm-up mark. */
+  warmup?: { of(entry: E): boolean; mark(entry: E, on: boolean): E };
 }
 
 /** Set while switching speed/distance, so the redrawn form doesn't announce its own draft as restored. */
@@ -131,7 +133,7 @@ function strengthRows({ unit, step }: Settings): RowKind<SetEntry> {
       { head: 'Reps', placeholder: 'reps', inputmode: 'numeric', label: 'reps', stepLabel: 'reps', bump: numberBump(1) },
     ],
     noun: 'set',
-    hint: 'Tap ✓ after each set to tick it off.',
+    hint: 'Tap ✓ after each set to tick it off. Tap a set’s number to mark it as a warm-up.',
     notePlaceholder: 'Note (optional), e.g. seat 4, felt easy',
     entries: (session) => displaySets(session.sets, unit),
     values: (s) => [plain(s.weight), String(s.reps)],
@@ -152,7 +154,13 @@ function strengthRows({ unit, step }: Settings): RowKind<SetEntry> {
       if (d.reps) parts.push(`${signed(d.reps)}${Math.abs(d.reps)} rep${Math.abs(d.reps) === 1 ? '' : 's'}`);
       return describe(parts, trendOf(d.weight, d.reps));
     },
-    store: (entries) => ({ sets: entries.map((s) => ({ weight: fromDisplay(s.weight, unit), reps: s.reps })) }),
+    store: (entries) => ({
+      sets: entries.map((s) => ({ weight: fromDisplay(s.weight, unit), reps: s.reps, ...(s.warmup ? { warmup: true as const } : {}) })),
+    }),
+    warmup: {
+      of: (s) => !!s.warmup,
+      mark: (s, on) => (on ? { weight: s.weight, reps: s.reps, warmup: true } : { weight: s.weight, reps: s.reps }),
+    },
   };
 }
 
@@ -280,7 +288,9 @@ function buildForm<E>(
   const today = todayISO();
   const history = newestFirst(sessions);
   const lastDisplay = history[0] ? kind.entries(history[0]) : [];
-  const rowsFrom = (entries: E[]): DraftRow[] => entries.map((e) => ({ values: kind.values(e), done: false }));
+  const isWarmup = (e: E): boolean => kind.warmup?.of(e) ?? false;
+  const rowsFrom = (entries: E[]): DraftRow[] =>
+    entries.map((e) => (isWarmup(e) ? { values: kind.values(e), done: false, warmup: true } : { values: kind.values(e), done: false }));
   const blankRow = (): DraftRow => ({ values: ['', ''], done: false });
   const prefill = (): DraftRow[] => (lastDisplay.length ? rowsFrom(lastDisplay) : [blankRow()]);
 
@@ -378,11 +388,20 @@ function buildForm<E>(
       )
     : null;
 
+  /** Where row i sits among rows of its own type: warm-ups and working sets are counted apart. */
+  function positionInType(i: number): number {
+    const warmup = !!rows[i]!.warmup;
+    return rows.slice(0, i).filter((r) => !!r.warmup === warmup).length;
+  }
+
+  /** Warm-ups are compared with last time's warm-ups, working sets with working sets. */
   function deltaText(i: number): { text: string; trend: Trend } | null {
-    const { entry, problems } = kind.read(rows[i]!.values, i + 1);
+    const row = rows[i]!;
+    const { entry, problems } = kind.read(row.values, i + 1);
     if (!entry || problems.length) return null;
-    const previous = compareTo[i];
-    if (previous === undefined) return compareTo.length ? { text: `Extra ${noun}`, trend: 'new' } : null;
+    const warmup = !!row.warmup;
+    const previous = compareTo.filter((e) => isWarmup(e) === warmup)[positionInType(i)];
+    if (previous === undefined) return compareTo.length ? { text: `Extra ${warmup ? 'warm-up' : noun}`, trend: 'new' } : null;
     return kind.delta(previous, entry);
   }
 
@@ -465,10 +484,32 @@ function buildForm<E>(
       ),
     );
 
+    // Strength: the set's number doubles as the warm-up switch. Working sets
+    // are numbered among themselves; warm-ups read W.
+    const label = kind.warmup
+      ? h(
+          'button',
+          {
+            class: `set-label set-type${row.warmup ? ' warmup' : ''}`,
+            type: 'button',
+            'aria-pressed': String(!!row.warmup),
+            'aria-label': `${Noun} ${n} is a warm-up`,
+            title: row.warmup ? 'Warm-up set. Tap to make it a working set' : 'Tap to mark as a warm-up set',
+            onClick: () => {
+              if (row.warmup) delete row.warmup;
+              else row.warmup = true;
+              renderRows();
+              persistDraft();
+            },
+          },
+          row.warmup ? 'W' : String(positionInType(i) + 1),
+        )
+      : h('span', { class: 'set-label', 'aria-hidden': 'true' }, String(n));
+
     const li = h(
       'li',
-      { class: 'set-row' },
-      h('span', { class: 'set-label', 'aria-hidden': 'true' }, String(n)),
+      { class: `set-row${row.warmup ? ' warmup' : ''}` },
+      label,
       h('div', { class: 'stepper' }, stepper(0, false), boxes[0], stepper(0, true)),
       h('div', { class: 'stepper' }, stepper(1, false), boxes[1], stepper(1, true)),
       done,
@@ -597,7 +638,7 @@ function buildForm<E>(
         problems.push(text);
         inputs[i]![box].setAttribute('aria-invalid', 'true');
       }
-      if (read.entry && !read.problems.length) entries.push(read.entry);
+      if (read.entry && !read.problems.length) entries.push(kind.warmup ? kind.warmup.mark(read.entry, !!row.warmup) : read.entry);
     });
     if (!problems.length && !entries.length) problems.push(`Enter at least one ${noun}.`);
     if (!isISODate(date) || date > today) problems.push('Choose a date that isn’t in the future.');

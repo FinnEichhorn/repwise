@@ -7,6 +7,8 @@ export type Route =
   | { name: 'home' }
   /** Every exercise, A–Z, with search. */
   | { name: 'all' }
+  /** Every session, grouped by date. */
+  | { name: 'history' }
   /** One day of the split, its exercises in the user's order. */
   | { name: 'day'; dayId: string }
   /** The log screen; `dayId` when opened from a day, for Back and "Next". */
@@ -29,6 +31,7 @@ export function parseRoute(hash: string): Route {
   switch (parts.length) {
     case 1:
       if (a === 'all') return { name: 'all' };
+      if (a === 'history') return { name: 'history' };
       if (a === 'new') return { name: 'new' };
       if (a === 'split') return { name: 'split' };
       if (a === 'settings') return { name: 'settings' };
@@ -54,6 +57,8 @@ export function href(route: Route): string {
       return '#/';
     case 'all':
       return '#/all';
+    case 'history':
+      return '#/history';
     case 'day':
       return `#/day/${enc(route.dayId)}`;
     case 'exercise':

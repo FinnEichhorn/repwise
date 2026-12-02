@@ -37,6 +37,8 @@ export interface DraftRow {
   /** What was typed in the row's two boxes: weight and reps, or time and speed (or distance). */
   values: [string, string];
   done: boolean;
+  /** Strength only: the row is a warm-up set. */
+  warmup?: boolean;
 }
 
 export interface Draft {
@@ -60,7 +62,7 @@ function readRow(row: unknown): DraftRow {
   const r = (row ?? {}) as Partial<DraftRow> & { weight?: unknown; reps?: unknown };
   const text = (v: unknown) => (typeof v === 'string' ? v : '');
   const values: [string, string] = Array.isArray(r.values) ? [text(r.values[0]), text(r.values[1])] : [text(r.weight), text(r.reps)];
-  return { values, done: r.done === true };
+  return r.warmup === true ? { values, done: r.done === true, warmup: true } : { values, done: r.done === true };
 }
 
 /** The unsaved draft for an exercise, if it is recent and typed in `unit` for this kind of exercise. */

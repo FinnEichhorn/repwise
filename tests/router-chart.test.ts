@@ -7,6 +7,7 @@ describe('router', () => {
     ['', { name: 'home' }],
     ['#/', { name: 'home' }],
     ['#/all', { name: 'all' }],
+    ['#/history', { name: 'history' }],
     ['#/day/d1', { name: 'day', dayId: 'd1' }],
     ['#/day/d1/exercise/e1', { name: 'exercise', id: 'e1', dayId: 'd1' }],
     ['#/exercise/abc-123', { name: 'exercise', id: 'abc-123' }],
@@ -28,6 +29,7 @@ describe('router', () => {
     { name: 'day', dayId: 'x/y' },
     { name: 'new', dayId: 'd1' },
     { name: 'splitDay', dayId: 'd1' },
+    { name: 'history' },
   ])('round-trips %j through href', (route) => {
     expect(parseRoute(href(route))).toEqual(route);
   });

@@ -18,6 +18,7 @@ import {
   relativeDay,
   toDisplay,
   todayISO,
+  weekdayDate,
 } from '../src/format';
 import { cleanName, nameKey, validateName } from '../src/names';
 
@@ -219,5 +220,29 @@ describe('cardio formatting', () => {
     const base = { id: 's', exerciseId: 'e', date: '2026-11-01', createdAt: 'x' };
     expect(formatSession({ ...base, sets: [{ weight: 60, reps: 8 }] }, 'kg')).toBe('1 × 8 @ 60 kg');
     expect(formatSession({ ...base, sets: [], cardio: [{ seconds: 1800, speed: 10 }] }, 'kg')).toBe('30 min @ 10 km/h · 5 km');
+  });
+});
+
+describe('warm-up formatting', () => {
+  it('counts warm-ups after the working sets', () => {
+    expect(
+      formatSets([{ weight: 40, reps: 8, warmup: true }, { weight: 50, reps: 5, warmup: true }, { weight: 60, reps: 8 }, { weight: 60, reps: 8 }], 'kg'),
+    ).toBe('2 × 8 @ 60 kg (+2 warm-up)');
+  });
+  it('handles a session of only warm-ups', () => {
+    expect(formatSets([{ weight: 40, reps: 8, warmup: true }], 'kg')).toBe('1 warm-up set');
+  });
+  it('keeps the mark when converting for display', () => {
+    expect(displaySets([{ weight: 20, reps: 10, warmup: true }, { weight: 40, reps: 5 }], 'lb')).toEqual([
+      { weight: 44.1, reps: 10, warmup: true },
+      { weight: 88.2, reps: 5 },
+    ]);
+  });
+});
+
+describe('weekdayDate', () => {
+  it('omits the year only for this year', () => {
+    expect(weekdayDate('2026-12-01', '2026-12-02')).toBe('Tue 1 Dec');
+    expect(weekdayDate('2024-12-13', '2026-12-02')).toBe('Fri, 13 Dec 2024');
   });
 });
