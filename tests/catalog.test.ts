@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISE_BANK, MUSCLE_GROUPS, searchBank, type BankEntry } from '../src/catalog';
+import { EXERCISE_BANK, MUSCLE_GROUPS, kindForName, searchBank, type BankEntry } from '../src/catalog';
 import { nameKey } from '../src/names';
 import type { Exercise } from '../src/types';
 
@@ -63,5 +63,23 @@ describe('searchBank', () => {
     expect(searchBank('leg press', [], { bank }).create).toBeUndefined();
     expect(searchBank('leg', [], { bank }).create).toBe('leg');
     expect(searchBank('x'.repeat(61), [], { bank }).create).toBeUndefined();
+  });
+});
+
+describe('kindForName', () => {
+  it('makes the bank’s cardio exercises cardio, ignoring case and spacing', () => {
+    expect(kindForName('Rowing machine')).toBe('cardio');
+    expect(kindForName('  treadmill   RUN ')).toBe('cardio');
+    expect(EXERCISE_BANK.filter((b) => b.group === 'Cardio').every((b) => kindForName(b.name) === 'cardio')).toBe(true);
+  });
+
+  it('leaves everything else strength, including made-up names', () => {
+    expect(kindForName('Walking lunge')).toBe('strength');
+    expect(kindForName('Bench press')).toBe('strength');
+    expect(kindForName('Morning jog')).toBe('strength');
+  });
+
+  it('finds cardio by searching for it', () => {
+    expect(searchBank('cardio', []).bank.map((b) => b.name)).toContain('Stationary bike');
   });
 });

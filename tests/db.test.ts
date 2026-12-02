@@ -28,6 +28,7 @@ import {
   saveSettings,
   setDayExercises,
   setExerciseDays,
+  setExerciseKind,
 } from '../src/db';
 import type { Session } from '../src/types';
 
@@ -298,5 +299,49 @@ describe('upgrading from database v1', () => {
     const day = await addDay('Chest');
     await setExerciseDays('e1', [day.id]);
     expect((await getDay(day.id))?.exerciseIds).toEqual(['e1']);
+  });
+});
+
+describe('cardio', () => {
+  const cardioSession = (exerciseId: string, id: string): Session => ({
+    id,
+    exerciseId,
+    date: '2026-11-01',
+    sets: [],
+    cardio: [{ seconds: 1800, speed: 10 }],
+    createdAt: '2026-11-01T10:00:00.000Z',
+  });
+
+  it('makes bank cardio names cardio, and stores strength without a kind', async () => {
+    expect((await addExercise('Rowing machine')).kind).toBe('cardio');
+    expect((await addExercise('Bench')).kind).toBeUndefined();
+    expect((await addExercise('Morning jog', [], 'cardio')).kind).toBe('cardio');
+    const [created] = await addExercisesToDayByName((await addDay('Legs')).id, ['Treadmill run']);
+    expect(created?.kind).toBe('cardio');
+  });
+
+  it('saves a cardio session with no sets', async () => {
+    const run = await addExercise('Treadmill run');
+    await saveSession(cardioSession(run.id, 'a'));
+    expect((await listSessions(run.id))[0]?.cardio).toEqual([{ seconds: 1800, speed: 10 }]);
+    await expect(saveSession({ ...cardioSession(run.id, 'b'), cardio: [] })).rejects.toBeInstanceOf(InvalidInputError);
+  });
+
+  it('switches kind only before anything is logged', async () => {
+    const jog = await addExercise('Jog');
+    expect((await setExerciseKind(jog.id, 'cardio')).kind).toBe('cardio');
+    expect((await setExerciseKind(jog.id, 'strength')).kind).toBeUndefined();
+    await setExerciseKind(jog.id, 'cardio');
+    await saveSession(cardioSession(jog.id, 'a'));
+    await expect(setExerciseKind(jog.id, 'strength')).rejects.toBeInstanceOf(InvalidInputError);
+    expect((await listExercises())[0]?.kind).toBe('cardio');
+  });
+
+  it('survives a backup round trip', async () => {
+    const run = await addExercise('Treadmill run');
+    await saveSession(cardioSession(run.id, 'a'));
+    await importBackup(parseBackup(JSON.stringify(await exportBackup())));
+    expect((await listExercises())[0]?.kind).toBe('cardio');
+    expect((await listSessions())[0]?.cardio).toEqual([{ seconds: 1800, speed: 10 }]);
   });
 });

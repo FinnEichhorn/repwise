@@ -1,21 +1,45 @@
 import { lineChart, type ChartPoint } from '../chart';
-import { DuplicateExerciseError, deleteExercise, deleteSession, renameExercise, setDayExercises, setExerciseDays } from '../db';
+import {
+  DuplicateExerciseError,
+  deleteExercise,
+  deleteSession,
+  renameExercise,
+  setDayExercises,
+  setExerciseDays,
+  setExerciseKind,
+} from '../db';
 import { errorMessage, h, toast } from '../dom';
-import { displaySets, fmtNum, formatDate, formatSets, relativeDay, todayISO } from '../format';
+import {
+  displayCardio,
+  displaySets,
+  distanceUnit,
+  fmtNum,
+  formatDate,
+  formatDuration,
+  formatSession,
+  relativeDay,
+  speedUnit,
+  todayISO,
+} from '../format';
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { daysContaining, exercisesDoneOn, nextExercise } from '../split';
 import {
   bestE1RM,
+  cardioDistance,
+  cardioMetricValue,
+  cardioSeconds,
   detectPRs,
   metricValue,
   newestFirst,
   oldestFirst,
   topSet,
+  topSpeed,
+  type CardioMetric,
   type Metric,
   type PRKind,
 } from '../stats';
-import type { Exercise, Session, Settings, SplitDay, Unit } from '../types';
+import { isCardio, type Exercise, type Session, type Settings, type SplitDay, type Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
 import { dayChips, loadAll } from './parts';
 import type { View } from './view';
@@ -39,82 +63,58 @@ function lastTimeCard(exercise: Exercise, last: Session | undefined, settings: S
       h('p', null, `Enter what you do today. Next time you open ${exercise.name}, it will show here.`),
     );
   }
-  const sets = displaySets(last.sets, unit);
   return h(
     'section',
     { class: 'card last-time', 'aria-label': 'Last time' },
     sketch,
     h('p', { class: 'eyebrow' }, `Last time · ${relativeDay(last.date)}`, relativeDay(last.date) === formatDate(last.date) ? '' : ` (${formatDate(last.date)})`),
-    h('p', { class: 'last-sets' }, formatSets(sets, unit)),
+    h('p', { class: 'last-sets' }, formatSession(last, unit)),
     last.note && h('p', { class: 'note' }, last.note),
   );
 }
 
-const METRICS: { id: Metric; label: string; name: string }[] = [
-  { id: 'top', label: 'Top set', name: 'Heaviest set' },
-  { id: 'e1rm', label: 'Est. 1RM', name: 'Estimated one-rep max' },
-  { id: 'volume', label: 'Volume', name: 'Volume (weight × reps)' },
-  { id: 'reps', label: 'Reps', name: 'Total reps' },
-];
+/** One chart the Progress card can show. */
+interface ChartMetric {
+  /** Tab label. */
+  label: string;
+  /** Spoken name, for the chart's description. */
+  name: string;
+  value(session: Session): number;
+  valueLabel(value: number): string;
+}
 
-function progressCard(sessions: Session[], unit: Unit): HTMLElement {
-  if (!sessions.length) {
-    return h(
-      'section',
-      { class: 'card', 'aria-label': 'Progress' },
-      h('h2', null, 'Progress'),
-      h('p', { class: 'muted' }, 'Your trend appears here after two sessions.'),
-    );
-  }
+const stat = (label: string, value: string) => h('div', null, h('dt', null, label), h('dd', null, value));
+
+/** The chart, with a tab per metric (no tabs when there's only one), and the summary below. */
+function progressCard(sessions: Session[], unit: Unit, metrics: ChartMetric[], summary: HTMLElement): HTMLElement {
   const ordered = oldestFirst(sessions);
-  const bodyweightOnly = sessions.every((s) => s.sets.every((set) => set.weight === 0));
-  let metric: Metric = bodyweightOnly ? 'reps' : 'top';
+  let metric = metrics[0]!;
   const chartSlot = h('div');
 
-  const allSets = sessions.flatMap((s) => displaySets(s.sets, unit));
-  const best = topSet(allSets);
-  const bestE1 = bestE1RM(allSets);
-  const summary = h(
-    'dl',
-    { class: 'stats' },
-    h('div', null, h('dt', null, 'Sessions'), h('dd', null, String(sessions.length))),
-    best && !bodyweightOnly && h('div', null, h('dt', null, 'Heaviest set'), h('dd', null, `${fmtNum(best.weight)} ${unit} × ${best.reps}`)),
-    bestE1 > 0 && h('div', null, h('dt', null, 'Best est. 1RM'), h('dd', null, `${fmtNum(bestE1)} ${unit}`)),
-    bodyweightOnly &&
-      h('div', null, h('dt', null, 'Most reps in a set'), h('dd', null, String(Math.max(...allSets.map((s) => s.reps))))),
-  );
-
   function drawChart(): void {
-    const info = METRICS.find((m) => m.id === metric)!;
     const points: ChartPoint[] = ordered.map((s) => {
-      const sets = displaySets(s.sets, unit);
-      const value = metricValue(sets, metric);
-      return {
-        date: s.date,
-        value,
-        valueLabel: metric === 'reps' ? `${value} reps` : `${fmtNum(value)} ${unit}`,
-        detail: formatSets(sets, unit),
-      };
+      const value = metric.value(s);
+      return { date: s.date, value, valueLabel: metric.valueLabel(value), detail: formatSession(s, unit) };
     });
     const first = points[0]!;
     const last = points[points.length - 1]!;
     chartSlot.replaceChildren(
-      lineChart(points, `${info.name} over ${points.length} sessions, from ${first.valueLabel} on ${formatDate(first.date)} to ${last.valueLabel} on ${formatDate(last.date)}.`),
+      lineChart(points, `${metric.name} over ${points.length} sessions, from ${first.valueLabel} on ${formatDate(first.date)} to ${last.valueLabel} on ${formatDate(last.date)}.`),
     );
   }
 
   const tabs = h(
     'div',
     { class: 'segmented', role: 'radiogroup', 'aria-label': 'Chart' },
-    ...METRICS.map((m) => {
+    ...metrics.map((m) => {
       const button = h(
         'button',
         {
           type: 'button',
           role: 'radio',
-          'aria-checked': String(m.id === metric),
+          'aria-checked': String(m === metric),
           onClick: () => {
-            metric = m.id;
+            metric = m;
             for (const b of tabs.querySelectorAll('button')) b.setAttribute('aria-checked', String(b === button));
             drawChart();
           },
@@ -131,9 +131,83 @@ function progressCard(sessions: Session[], unit: Unit): HTMLElement {
     'section',
     { class: 'card', 'aria-label': 'Progress' },
     h('h2', null, 'Progress'),
-    enough ? [bodyweightOnly ? null : tabs, chartSlot] : h('p', { class: 'muted' }, 'Log one more session to see your trend.'),
+    enough ? [metrics.length > 1 ? tabs : null, chartSlot] : h('p', { class: 'muted' }, 'Log one more session to see your trend.'),
     summary,
   );
+}
+
+function emptyProgressCard(): HTMLElement {
+  return h(
+    'section',
+    { class: 'card', 'aria-label': 'Progress' },
+    h('h2', null, 'Progress'),
+    h('p', { class: 'muted' }, 'Your trend appears here after two sessions.'),
+  );
+}
+
+const STRENGTH_METRICS: { id: Metric; label: string; name: string }[] = [
+  { id: 'top', label: 'Top set', name: 'Heaviest set' },
+  { id: 'e1rm', label: 'Est. 1RM', name: 'Estimated one-rep max' },
+  { id: 'volume', label: 'Volume', name: 'Volume (weight × reps)' },
+  { id: 'reps', label: 'Reps', name: 'Total reps' },
+];
+
+function strengthProgress(sessions: Session[], unit: Unit): HTMLElement {
+  const bodyweightOnly = sessions.every((s) => s.sets.every((set) => set.weight === 0));
+  const metrics: ChartMetric[] = STRENGTH_METRICS.filter((m) => !bodyweightOnly || m.id === 'reps').map((m) => ({
+    label: m.label,
+    name: m.name,
+    value: (s) => metricValue(displaySets(s.sets, unit), m.id),
+    valueLabel: (v) => (m.id === 'reps' ? `${v} reps` : `${fmtNum(v)} ${unit}`),
+  }));
+
+  const allSets = sessions.flatMap((s) => displaySets(s.sets, unit));
+  const best = topSet(allSets);
+  const bestE1 = bestE1RM(allSets);
+  const summary = h(
+    'dl',
+    { class: 'stats' },
+    stat('Sessions', String(sessions.length)),
+    best && !bodyweightOnly && stat('Heaviest set', `${fmtNum(best.weight)} ${unit} × ${best.reps}`),
+    bestE1 > 0 && stat('Best est. 1RM', `${fmtNum(bestE1)} ${unit}`),
+    bodyweightOnly && stat('Most reps in a set', String(Math.max(...allSets.map((s) => s.reps)))),
+  );
+  return progressCard(sessions, unit, metrics, summary);
+}
+
+function cardioProgress(sessions: Session[], unit: Unit): HTMLElement {
+  const su = speedUnit(unit);
+  const du = distanceUnit(unit);
+  const entries = (s: Session) => displayCardio(s.cardio ?? [], unit);
+  const anySpeed = sessions.some((s) => topSpeed(s.cardio ?? []) > 0);
+  const metric = (label: string, name: string, id: CardioMetric, valueLabel: (v: number) => string): ChartMetric => ({
+    label,
+    name,
+    value: (s) => cardioMetricValue(entries(s), id),
+    valueLabel,
+  });
+  const time = metric('Time', 'Total time', 'time', (v) => formatDuration(v * 60));
+  const metrics = anySpeed
+    ? [
+        metric('Distance', 'Distance', 'distance', (v) => `${fmtNum(v)} ${du}`),
+        time,
+        metric('Speed', 'Average speed', 'speed', (v) => `${fmtNum(v)} ${su}`),
+      ]
+    : [time];
+
+  const best = (measure: (s: Session) => number) => Math.max(...sessions.map(measure));
+  const longest = best((s) => cardioSeconds(s.cardio ?? []));
+  const farthest = best((s) => cardioDistance(entries(s)));
+  const fastest = best((s) => topSpeed(entries(s)));
+  const summary = h(
+    'dl',
+    { class: 'stats' },
+    stat('Sessions', String(sessions.length)),
+    stat('Longest', formatDuration(longest)),
+    farthest > 0 && stat('Farthest', `${fmtNum(farthest)} ${du}`),
+    fastest > 0 && stat('Fastest', `${fmtNum(fastest)} ${su}`),
+  );
+  return progressCard(sessions, unit, metrics, summary);
 }
 
 function historyCard(sessions: Session[], unit: Unit, form: LogForm): HTMLElement {
@@ -152,7 +226,7 @@ function historyCard(sessions: Session[], unit: Unit, form: LogForm): HTMLElemen
         h('span', { class: 'history-date' }, formatDate(s.date)),
         prBadge(prs.get(s.id)),
       ),
-      h('p', { class: 'history-sets' }, formatSets(displaySets(s.sets, unit), unit)),
+      h('p', { class: 'history-sets' }, formatSession(s, unit)),
       s.note && h('p', { class: 'note' }, s.note),
       h(
         'div',
@@ -290,6 +364,25 @@ function manageCard(exercise: Exercise, sessionCount: number, back: Route, day: 
         },
         'Rename',
       ),
+      // Only before anything is logged, so one exercise never mixes sets and cardio.
+      !sessionCount &&
+        h(
+          'button',
+          {
+            class: 'secondary',
+            type: 'button',
+            onClick: async () => {
+              try {
+                await setExerciseKind(exercise.id, isCardio(exercise) ? 'strength' : 'cardio');
+                toast(isCardio(exercise) ? 'Now logged as weight × reps' : 'Now logged as time and speed');
+                rerender(true);
+              } catch (error) {
+                toast(`Couldn’t change: ${errorMessage(error)}`);
+              }
+            },
+          },
+          isCardio(exercise) ? 'Make it strength' : 'Make it cardio',
+        ),
       h(
         'button',
         {
@@ -346,7 +439,11 @@ export async function exerciseView(id: string, dayId?: string): Promise<View> {
     day && nextCard(day, exercise, exercises, allSessions),
     lastTimeCard(exercise, newestFirst(sessions)[0], settings),
     form.el,
-    progressCard(sessions, settings.unit),
+    !sessions.length
+      ? emptyProgressCard()
+      : isCardio(exercise)
+        ? cardioProgress(sessions, settings.unit)
+        : strengthProgress(sessions, settings.unit),
     historyCard(sessions, settings.unit, form),
     daysCard(exercise, days),
     manageCard(exercise, sessions.length, back, day),

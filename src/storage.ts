@@ -1,5 +1,5 @@
 import { APP_ID } from './brand';
-import type { Unit } from './types';
+import type { ExerciseKind, Unit } from './types';
 
 // Browser-storage helpers that sit outside the database.
 
@@ -34,14 +34,16 @@ export async function isPersisted(): Promise<boolean | null> {
 // localStorage means locking the phone between sets never loses it.
 
 export interface DraftRow {
-  weight: string;
-  reps: string;
+  /** What was typed in the row's two boxes: weight and reps, or time and speed. */
+  values: [string, string];
   done: boolean;
 }
 
 export interface Draft {
-  /** Weights are typed text in this unit. */
+  /** Weights and speeds are typed text in this unit. */
   unit: Unit;
+  /** Absent in drafts saved before cardio existed, which were all strength. */
+  kind?: ExerciseKind;
   date: string;
   rows: DraftRow[];
   note: string;
@@ -51,17 +53,30 @@ export interface Draft {
 const DRAFT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const draftKey = (exerciseId: string) => `${APP_ID}:draft:${exerciseId}`;
 
-/** The unsaved draft for an exercise, if it is recent and typed in `unit`. */
-export function loadDraft(exerciseId: string, unit: Unit): Draft | null {
+/** Rows saved before cardio existed were `{ weight, reps, done }`. */
+function readRow(row: unknown): DraftRow {
+  const r = (row ?? {}) as Partial<DraftRow> & { weight?: unknown; reps?: unknown };
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  const values: [string, string] = Array.isArray(r.values) ? [text(r.values[0]), text(r.values[1])] : [text(r.weight), text(r.reps)];
+  return { values, done: r.done === true };
+}
+
+/** The unsaved draft for an exercise, if it is recent and typed in `unit` for this kind of exercise. */
+export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind): Draft | null {
   try {
     const raw = localStorage.getItem(draftKey(exerciseId));
     if (!raw) return null;
     const draft = JSON.parse(raw) as Draft;
-    if (!Array.isArray(draft.rows) || draft.unit !== unit || Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS) {
+    if (
+      !Array.isArray(draft.rows) ||
+      draft.unit !== unit ||
+      (draft.kind ?? 'strength') !== kind ||
+      Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS
+    ) {
       clearDraft(exerciseId);
       return null;
     }
-    return draft;
+    return { ...draft, rows: draft.rows.map(readRow) };
   } catch {
     return null;
   }

@@ -2,12 +2,20 @@ import { isISODate } from './format';
 import { APP_ID, APP_NAME, LEGACY_APP_IDS } from './brand';
 import { cleanName, nameKey, validateName } from './names';
 import { validateDayName } from './split';
-import { DEFAULT_SETTINGS, type Exercise, type Session, type SetEntry, type Settings, type SplitDay } from './types';
+import {
+  DEFAULT_SETTINGS,
+  type CardioEntry,
+  type Exercise,
+  type Session,
+  type SetEntry,
+  type Settings,
+  type SplitDay,
+} from './types';
 
 export const BACKUP_APP = APP_ID;
-/** v1: exercises and sessions. v2: adds the user's split days. */
-export const BACKUP_VERSION = 2;
-const READABLE_VERSIONS = [1, 2];
+/** v1: exercises and sessions. v2: adds the user's split days. v3: adds cardio exercises. */
+export const BACKUP_VERSION = 3;
+const READABLE_VERSIONS = [1, 2, 3];
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -45,6 +53,14 @@ function parseSet(value: unknown, where: string): SetEntry {
   if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) fail(`${where} has an invalid weight.`);
   if (typeof reps !== 'number' || !Number.isInteger(reps) || reps < 0) fail(`${where} has an invalid rep count.`);
   return { weight, reps };
+}
+
+function parseCardio(value: unknown, where: string): CardioEntry {
+  if (!isRecord(value)) fail(`${where} is not valid.`);
+  const { seconds, speed } = value;
+  if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds <= 0) fail(`${where} has an invalid time.`);
+  if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0) fail(`${where} has an invalid speed.`);
+  return { seconds, speed };
 }
 
 function parseSettings(value: unknown): Settings {
@@ -90,8 +106,12 @@ export function parseBackup(text: string): Backup {
     if (keys.has(key)) fail(`The exercise "${cleanName(rawName)}" appears twice.`);
     ids.add(id);
     keys.add(key);
-    return { id, name: cleanName(rawName), nameKey: key, createdAt: str(raw.createdAt, `${where} createdAt`) };
+    const exercise: Exercise = { id, name: cleanName(rawName), nameKey: key, createdAt: str(raw.createdAt, `${where} createdAt`) };
+    if (raw.kind === 'cardio') exercise.kind = 'cardio';
+    else if (raw.kind !== undefined && raw.kind !== 'strength') fail(`${where} has an unknown kind.`);
+    return exercise;
   });
+  const cardioIds = new Set(exercises.filter((e) => e.kind === 'cardio').map((e) => e.id));
 
   // Days (v2+). A v1 file simply has none.
   const rawDays = data.days === undefined ? [] : data.days;
@@ -134,14 +154,14 @@ export function parseBackup(text: string): Backup {
     if (!ids.has(exerciseId)) fail(`${where} belongs to an exercise that is not in the file.`);
     const date = str(raw.date, `${where} date`);
     if (!isISODate(date)) fail(`${where} has an invalid date.`);
-    if (!Array.isArray(raw.sets) || raw.sets.length === 0) fail(`${where} has no sets.`);
-    const session: Session = {
-      id,
-      exerciseId,
-      date,
-      sets: raw.sets.map((s, j) => parseSet(s, `${where}, set ${j + 1},`)),
-      createdAt: str(raw.createdAt, `${where} createdAt`),
-    };
+    const session: Session = { id, exerciseId, date, sets: [], createdAt: str(raw.createdAt, `${where} createdAt`) };
+    if (cardioIds.has(exerciseId)) {
+      if (!Array.isArray(raw.cardio) || raw.cardio.length === 0) fail(`${where} has no cardio logged.`);
+      session.cardio = raw.cardio.map((c, j) => parseCardio(c, `${where}, part ${j + 1},`));
+    } else {
+      if (!Array.isArray(raw.sets) || raw.sets.length === 0) fail(`${where} has no sets.`);
+      session.sets = raw.sets.map((s, j) => parseSet(s, `${where}, set ${j + 1},`));
+    }
     if (typeof raw.note === 'string' && raw.note.trim()) session.note = raw.note.trim();
     if (typeof raw.updatedAt === 'string') session.updatedAt = raw.updatedAt;
     // Keep the day it was logged under only if that day is in the file.

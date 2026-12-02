@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BackupFormatError, parseBackup } from '../src/backup';
+import { BACKUP_VERSION, BackupFormatError, parseBackup } from '../src/backup';
 
 function valid() {
   return {
@@ -42,7 +42,7 @@ describe('parseBackup', () => {
   it.each([
     ['not JSON', null],
     ['another app', { ...valid(), app: 'other' }],
-    ['a newer version', { ...valid(), version: 3 }],
+    ['a newer version', { ...valid(), version: 4 }],
     ['duplicate names', { ...valid(), exercises: [...valid().exercises, { ...valid().exercises[0], id: 'e2', name: 'bench press' }] }],
     ['an orphan session', { ...valid(), sessions: [{ ...valid().sessions[0], exerciseId: 'nope' }] }],
     ['a bad date', { ...valid(), sessions: [{ ...valid().sessions[0], date: '2026-13-01' }] }],
@@ -60,7 +60,7 @@ describe('parseBackup', () => {
 
   it('restores a version 1 file (made before splits existed) with no days', () => {
     const backup = parse(valid());
-    expect(backup.version).toBe(2);
+    expect(backup.version).toBe(BACKUP_VERSION);
     expect(backup.days).toEqual([]);
   });
 
@@ -93,5 +93,35 @@ describe('parseBackup', () => {
     ['a day without a name', [{ id: 'd1', name: '', order: 0, exerciseIds: [], createdAt: 'x' }]],
   ])('rejects %s', (_label, days) => {
     expect(() => parse({ ...valid(), version: 2, days })).toThrow(BackupFormatError);
+  });
+});
+
+describe('parseBackup with cardio (v3)', () => {
+  const withCardio = (session: Record<string, unknown>, kind: unknown = 'cardio') => ({
+    ...valid(),
+    version: 3,
+    exercises: [{ id: 'e1', name: 'Treadmill run', kind, createdAt: '2026-11-01T10:00:00.000Z' }],
+    sessions: [{ id: 's1', exerciseId: 'e1', date: '2026-11-01', createdAt: '2026-11-01T10:00:00.000Z', ...session }],
+  });
+
+  it('reads cardio exercises and their time and speed', () => {
+    const backup = parse(withCardio({ sets: [], cardio: [{ seconds: 1800, speed: 10 }] }));
+    expect(backup.exercises[0]?.kind).toBe('cardio');
+    expect(backup.sessions[0]).toMatchObject({ sets: [], cardio: [{ seconds: 1800, speed: 10 }] });
+  });
+
+  it('keeps strength exercises without a kind', () => {
+    expect(parse(valid()).exercises[0]?.kind).toBeUndefined();
+    expect(parse({ ...valid(), exercises: [{ ...valid().exercises[0], kind: 'strength' }] }).exercises[0]?.kind).toBeUndefined();
+  });
+
+  it.each([
+    ['an unknown kind', withCardio({ cardio: [{ seconds: 60, speed: 1 }] }, 'yoga')],
+    ['a cardio session with nothing logged', withCardio({ sets: [], cardio: [] })],
+    ['a cardio session with only sets', withCardio({ sets: [{ weight: 60, reps: 8 }] })],
+    ['a zero time', withCardio({ cardio: [{ seconds: 0, speed: 10 }] })],
+    ['a negative speed', withCardio({ cardio: [{ seconds: 60, speed: -1 }] })],
+  ])('rejects %s', (_label, data) => {
+    expect(() => parse(data)).toThrow(BackupFormatError);
   });
 });

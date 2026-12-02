@@ -113,7 +113,11 @@ export async function settingsView(): Promise<View> {
       { class: 'card stack' },
       h('h2', { id: 'unit-label' }, 'Units'),
       unitButtons,
-      h('p', { class: 'muted' }, 'Switching converts how everything is shown; nothing logged is changed.'),
+      h(
+        'p',
+        { class: 'muted' },
+        'Switching converts how everything is shown; nothing logged is changed. Cardio speeds follow along: km/h with kilograms, mph with pounds.',
+      ),
       h('label', { for: 'step' }, 'Weight buttons (−/+) change by'),
       stepSelect,
     ),

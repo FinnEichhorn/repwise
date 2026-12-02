@@ -1,21 +1,42 @@
 import { saveSession } from '../db';
 import { errorMessage, h, svg, toast } from '../dom';
-import { displaySets, fmtNum, formatDate, fromDisplay, isISODate, parseNumber, todayISO } from '../format';
+import {
+  displayCardio,
+  displaySets,
+  fmtNum,
+  formatDate,
+  formatDuration,
+  fromDisplay,
+  isISODate,
+  parseDuration,
+  parseNumber,
+  plainDuration,
+  speedFromDisplay,
+  speedUnit,
+  todayISO,
+} from '../format';
 import { newId } from '../id';
 import { rerender } from '../router';
-import { compareSet, detectPRs, newestFirst, round2, type PRKind } from '../stats';
+import { compareCardio, compareSet, detectPRs, newestFirst, round2, type PRKind } from '../stats';
 import { clearDraft, loadDraft, requestPersistence, saveDraft, type DraftRow } from '../storage';
-import type { Exercise, Session, SetEntry, Settings } from '../types';
+import { isCardio, type CardioEntry, type Exercise, type Session, type SetEntry, type Settings } from '../types';
 
 const MAX_SETS = 30;
 const MAX_REPS = 999;
 const MAX_WEIGHT = 2000;
+/** In the display unit, km/h or mph. */
+const MAX_SPEED = 100;
+const MAX_SECONDS = 24 * 3600;
+const SPEED_STEP = 0.5;
 const SWIPE_DELETE_PX = 90;
 
 export const PR_LABEL: Record<PRKind, string> = {
   weight: 'heaviest weight',
   e1rm: 'best estimated 1RM',
   reps: 'most reps',
+  distance: 'farthest distance',
+  time: 'longest session',
+  speed: 'fastest speed',
 };
 
 export interface LogForm {
@@ -24,26 +45,162 @@ export interface LogForm {
   edit(session: Session): void;
 }
 
+type Trend = 'up' | 'down' | 'flat' | 'new';
+
+/** One of the two boxes in a row. */
+interface Field {
+  /** Column heading. */
+  head: string;
+  placeholder: string;
+  inputmode: 'decimal' | 'numeric';
+  /** Box label after "Set 2 ", e.g. "weight in kg". */
+  label: string;
+  /** Stepper label after "Increase set 2 ", e.g. "weight". */
+  stepLabel: string;
+  /** The text one step up or down from what's typed. */
+  bump(text: string, up: boolean): string;
+}
+
+/**
+ * What a row of the form holds: a strength set (weight × reps) or a part of
+ * a cardio session (time and speed). Entries here are in the display unit.
+ */
+interface RowKind<E> {
+  fields: [Field, Field];
+  /** What a row is called: "set" or "part". */
+  noun: string;
+  hint: string;
+  notePlaceholder: string;
+  /** A session's entries, in the display unit. */
+  entries(session: Session): E[];
+  values(entry: E): [string, string];
+  /** Reads a row; any problems name the box (0 or 1) to flag. */
+  read(values: [string, string], n: number): { entry: E | null; problems: [0 | 1, string][] };
+  /** How this row compares with the same row last time. */
+  delta(previous: E, current: E): { text: string; trend: Trend };
+  /** The session fields to save, converted to the stored units. */
+  store(entries: E[]): Pick<Session, 'sets' | 'cardio'>;
+}
+
 const plain = (n: number) => String(round2(n));
-const rowsFrom = (sets: SetEntry[]): DraftRow[] =>
-  sets.map((s) => ({ weight: plain(s.weight), reps: String(s.reps), done: false }));
-const blankRow = (): DraftRow => ({ weight: '', reps: '', done: false });
+const signed = (n: number) => (n > 0 ? '+' : '−');
+
+/** Ahead when the main number went up, or held while the second one went up. */
+function trendOf(main: number, second: number): Trend {
+  const up = main > 0 || (main === 0 && second > 0);
+  const down = main < 0 || (main === 0 && second < 0);
+  return up && second >= 0 ? 'up' : down && second <= 0 ? 'down' : 'flat';
+}
+
+function describe(parts: string[], trend: Trend): { text: string; trend: Trend } {
+  if (!parts.length) return { text: 'Same as last time', trend: 'flat' };
+  const arrow = trend === 'up' ? '▲ ' : trend === 'down' ? '▼ ' : '';
+  return { text: arrow + parts.join(', '), trend };
+}
+
+function numberBump(step: number): Field['bump'] {
+  return (text, up) => plain(Math.max(0, round2((parseNumber(text) ?? 0) + (up ? step : -step))));
+}
+
+function strengthRows({ unit, step }: Settings): RowKind<SetEntry> {
+  return {
+    fields: [
+      { head: `Weight (${unit})`, placeholder: unit, inputmode: 'decimal', label: `weight in ${unit}`, stepLabel: 'weight', bump: numberBump(step) },
+      { head: 'Reps', placeholder: 'reps', inputmode: 'numeric', label: 'reps', stepLabel: 'reps', bump: numberBump(1) },
+    ],
+    noun: 'set',
+    hint: 'Tap ✓ after each set to tick it off.',
+    notePlaceholder: 'Note (optional), e.g. seat 4, felt easy',
+    entries: (session) => displaySets(session.sets, unit),
+    values: (s) => [plain(s.weight), String(s.reps)],
+    read([weightText, repsText], n) {
+      const problems: [0 | 1, string][] = [];
+      const weight = parseNumber(weightText);
+      const reps = parseNumber(repsText);
+      if (weight === null || weight > MAX_WEIGHT) problems.push([0, `Set ${n}: enter a weight (0 for bodyweight).`]);
+      if (reps === null || !Number.isInteger(reps) || reps < 1 || reps > MAX_REPS) {
+        problems.push([1, `Set ${n}: enter the reps as a whole number.`]);
+      }
+      return { entry: weight !== null && reps !== null ? { weight, reps } : null, problems };
+    },
+    delta(previous, current) {
+      const d = compareSet(previous, current)!;
+      const parts: string[] = [];
+      if (d.weight) parts.push(`${signed(d.weight)}${fmtNum(Math.abs(d.weight))} ${unit}`);
+      if (d.reps) parts.push(`${signed(d.reps)}${Math.abs(d.reps)} rep${Math.abs(d.reps) === 1 ? '' : 's'}`);
+      return describe(parts, trendOf(d.weight, d.reps));
+    },
+    store: (entries) => ({ sets: entries.map((s) => ({ weight: fromDisplay(s.weight, unit), reps: s.reps })) }),
+  };
+}
+
+function cardioRows({ unit }: Settings): RowKind<CardioEntry> {
+  const su = speedUnit(unit);
+  return {
+    fields: [
+      {
+        head: 'Time (min)',
+        placeholder: 'min',
+        inputmode: 'decimal',
+        label: 'time in minutes',
+        stepLabel: 'time',
+        bump: (text, up) => plainDuration(Math.max(0, (parseDuration(text) ?? 0) + (up ? 60 : -60))),
+      },
+      { head: `Speed (${su})`, placeholder: su, inputmode: 'decimal', label: `speed in ${su}`, stepLabel: 'speed', bump: numberBump(SPEED_STEP) },
+    ],
+    noun: 'part',
+    hint: 'Tap ✓ when each part is done. Add a part for a warm-up or a change of speed.',
+    notePlaceholder: 'Note (optional), e.g. incline 3, felt easy',
+    entries: (session) => displayCardio(session.cardio ?? [], unit),
+    values: (e) => [plainDuration(e.seconds), e.speed ? plain(e.speed) : ''],
+    read([timeText, speedText], n) {
+      const problems: [0 | 1, string][] = [];
+      const seconds = parseDuration(timeText);
+      // No speed is fine (a stair climber has none); it's kept as 0.
+      const speed = speedText.trim() ? parseNumber(speedText) : 0;
+      if (seconds === null || seconds <= 0 || seconds > MAX_SECONDS) {
+        problems.push([0, `Part ${n}: enter the time in minutes, e.g. 30 or 25:30.`]);
+      }
+      if (speed === null || speed > MAX_SPEED) problems.push([1, `Part ${n}: enter the speed, or leave it empty.`]);
+      return { entry: seconds !== null && speed !== null ? { seconds, speed } : null, problems };
+    },
+    delta(previous, current) {
+      const d = compareCardio(previous, current)!;
+      const parts: string[] = [];
+      if (d.speed) parts.push(`${signed(d.speed)}${fmtNum(Math.abs(d.speed))} ${su}`);
+      if (d.seconds) parts.push(`${signed(d.seconds)}${formatDuration(Math.abs(d.seconds))}`);
+      return describe(parts, trendOf(d.speed, d.seconds));
+    },
+    store: (entries) => ({ sets: [], cardio: entries.map((e) => ({ seconds: e.seconds, speed: speedFromDisplay(e.speed, unit) })) }),
+  };
+}
 
 /** `dayId`: the split day being trained; new sessions are tagged with it. */
 export function logForm(exercise: Exercise, sessions: Session[], settings: Settings, dayId?: string): LogForm {
-  const { unit, step } = settings;
+  return isCardio(exercise)
+    ? buildForm(cardioRows(settings), exercise, sessions, settings, dayId)
+    : buildForm(strengthRows(settings), exercise, sessions, settings, dayId);
+}
+
+function buildForm<E>(kind: RowKind<E>, exercise: Exercise, sessions: Session[], settings: Settings, dayId?: string): LogForm {
+  const { unit } = settings;
+  const { noun } = kind;
+  const Noun = noun[0]!.toUpperCase() + noun.slice(1);
   const today = todayISO();
   const history = newestFirst(sessions);
-  const lastDisplay = history[0] ? displaySets(history[0].sets, unit) : [];
+  const lastDisplay = history[0] ? kind.entries(history[0]) : [];
+  const rowsFrom = (entries: E[]): DraftRow[] => entries.map((e) => ({ values: kind.values(e), done: false }));
+  const blankRow = (): DraftRow => ({ values: ['', ''], done: false });
   const prefill = (): DraftRow[] => (lastDisplay.length ? rowsFrom(lastDisplay) : [blankRow()]);
 
   let editing: Session | null = null;
-  let compareTo: SetEntry[] = lastDisplay;
+  let compareTo: E[] = lastDisplay;
   let rows: DraftRow[] = prefill();
   let date = today;
   let note = '';
 
-  const draft = loadDraft(exercise.id, unit);
+  const exerciseKind = exercise.kind ?? 'strength';
+  const draft = loadDraft(exercise.id, unit, exerciseKind);
   if (draft && draft.rows.length) {
     rows = draft.rows;
     date = isISODate(draft.date) ? draft.date : today;
@@ -53,18 +210,18 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
   // ---- Elements ----
   const heading = h('h2', null, 'Log today');
   const notice = h('div', { class: 'notice', hidden: !draft });
-  // Shown until the first set is ticked, so it's clear what the tick buttons are for.
-  const hint = h('p', { class: 'set-hint' }, 'Tap ✓ after each set to tick it off.');
+  // Shown until the first row is ticked, so it's clear what the tick buttons are for.
+  const hint = h('p', { class: 'set-hint' }, kind.hint);
   const updateHint = () => {
     hint.hidden = rows.some((r) => r.done);
   };
   const dateInput = h('input', { type: 'date', id: 'log-date', max: today, value: date, required: true });
-  const list = h('ol', { class: 'sets', 'aria-label': 'Sets' });
+  const list = h('ol', { class: 'sets', 'aria-label': `${Noun}s` });
   const noteInput = h('input', {
     type: 'text',
     id: 'log-note',
     maxlength: 200,
-    placeholder: 'Note (optional), e.g. seat 4, felt easy',
+    placeholder: kind.notePlaceholder,
     'aria-label': 'Note',
     value: note,
   });
@@ -72,30 +229,20 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
   const saveButton = h('button', { class: 'primary', type: 'submit' }, 'Save session');
   const cancelButton = h('button', { class: 'secondary', type: 'button', hidden: true }, 'Cancel edit');
 
-  /** For each row, the input boxes, so validation can flag them. */
-  let inputs: { weight: HTMLInputElement; reps: HTMLInputElement }[] = [];
+  /** For each row, its two input boxes, so validation can flag them. */
+  let inputs: [HTMLInputElement, HTMLInputElement][] = [];
 
   function persistDraft(): void {
     if (editing) return;
-    saveDraft(exercise.id, { unit, date, rows, note });
+    saveDraft(exercise.id, { unit, kind: exerciseKind, date, rows, note });
   }
 
-  function deltaText(i: number): { text: string; trend: 'up' | 'down' | 'flat' | 'new' } | null {
-    const row = rows[i]!;
-    const weight = parseNumber(row.weight);
-    const reps = parseNumber(row.reps);
-    if (weight === null || reps === null) return null;
-    const delta = compareSet(compareTo[i], { weight, reps });
-    if (!delta) return compareTo.length ? { text: 'Extra set', trend: 'new' } : null;
-    const parts: string[] = [];
-    if (delta.weight) parts.push(`${delta.weight > 0 ? '+' : '−'}${fmtNum(Math.abs(delta.weight))} ${unit}`);
-    if (delta.reps) parts.push(`${delta.reps > 0 ? '+' : '−'}${Math.abs(delta.reps)} rep${Math.abs(delta.reps) === 1 ? '' : 's'}`);
-    if (!parts.length) return { text: 'Same as last time', trend: 'flat' };
-    const up = delta.weight > 0 || (delta.weight === 0 && delta.reps > 0);
-    const down = delta.weight < 0 || (delta.weight === 0 && delta.reps < 0);
-    const trend = up && delta.reps >= 0 ? 'up' : down && delta.reps <= 0 ? 'down' : 'flat';
-    const arrow = trend === 'up' ? '▲ ' : trend === 'down' ? '▼ ' : '';
-    return { text: arrow + parts.join(', '), trend };
+  function deltaText(i: number): { text: string; trend: Trend } | null {
+    const { entry, problems } = kind.read(rows[i]!.values, i + 1);
+    if (!entry || problems.length) return null;
+    const previous = compareTo[i];
+    if (previous === undefined) return compareTo.length ? { text: `Extra ${noun}`, trend: 'new' } : null;
+    return kind.delta(previous, entry);
   }
 
   function rowEl(i: number): HTMLLIElement {
@@ -114,67 +261,55 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
       persistDraft();
     };
 
-    const weight = h('input', {
-      class: 'num',
-      type: 'text',
-      inputmode: 'decimal',
-      autocomplete: 'off',
-      enterkeyhint: 'next',
-      placeholder: unit,
-      value: row.weight,
-      'aria-label': `Set ${n} weight in ${unit}`,
-      onInput: () => {
-        row.weight = weight.value;
-        weight.removeAttribute('aria-invalid');
-        changed();
-      },
-    });
-    const reps = h('input', {
-      class: 'num',
-      type: 'text',
-      inputmode: 'numeric',
-      autocomplete: 'off',
-      enterkeyhint: 'next',
-      placeholder: 'reps',
-      value: row.reps,
-      'aria-label': `Set ${n} reps`,
-      onInput: () => {
-        row.reps = reps.value;
-        reps.removeAttribute('aria-invalid');
-        changed();
-      },
-    });
-    inputs[i] = { weight, reps };
+    const boxes = kind.fields.map((field, f) => {
+      const input = h('input', {
+        class: 'num',
+        type: 'text',
+        inputmode: field.inputmode,
+        autocomplete: 'off',
+        enterkeyhint: 'next',
+        placeholder: field.placeholder,
+        value: row.values[f],
+        'aria-label': `${Noun} ${n} ${field.label}`,
+        onInput: () => {
+          row.values[f] = input.value;
+          input.removeAttribute('aria-invalid');
+          changed();
+        },
+      });
+      return input;
+    }) as [HTMLInputElement, HTMLInputElement];
+    inputs[i] = boxes;
 
-    const stepper = (input: HTMLInputElement, field: 'weight' | 'reps', amount: number, label: string) =>
-      h(
+    const stepper = (f: 0 | 1, up: boolean) => {
+      const input = boxes[f];
+      return h(
         'button',
         {
           class: 'step',
           type: 'button',
-          'aria-label': `${amount > 0 ? 'Increase' : 'Decrease'} set ${n} ${label}`,
+          'aria-label': `${up ? 'Increase' : 'Decrease'} ${noun} ${n} ${kind.fields[f].stepLabel}`,
           onClick: () => {
-            const current = parseNumber(input.value) ?? 0;
-            const next = Math.max(0, round2(current + amount));
-            input.value = plain(next);
-            row[field] = input.value;
+            input.value = kind.fields[f].bump(input.value, up);
+            row.values[f] = input.value;
             input.removeAttribute('aria-invalid');
             changed();
           },
         },
-        amount > 0 ? '+' : '−',
+        up ? '+' : '−',
       );
+    };
 
     // A tick box at the end of the row: an outlined circle with a faint tick,
-    // stamped with the red seal once the set is done.
+    // stamped with the red seal once the row is done.
     const done = h(
       'button',
       {
         class: 'set-done',
         type: 'button',
         'aria-pressed': String(row.done),
-        'aria-label': `Set ${n} done`,
-        title: 'Tick when you finish the set',
+        'aria-label': `${Noun} ${n} done`,
+        title: `Tick when you finish the ${noun}`,
         onClick: () => {
           row.done = !row.done;
           done.setAttribute('aria-pressed', String(row.done));
@@ -193,8 +328,8 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
       'li',
       { class: 'set-row' },
       h('span', { class: 'set-label', 'aria-hidden': 'true' }, String(n)),
-      h('div', { class: 'stepper' }, stepper(weight, 'weight', -step, 'weight'), weight, stepper(weight, 'weight', step, 'weight')),
-      h('div', { class: 'stepper reps' }, stepper(reps, 'reps', -1, 'reps'), reps, stepper(reps, 'reps', 1, 'reps')),
+      h('div', { class: 'stepper' }, stepper(0, false), boxes[0], stepper(0, true)),
+      h('div', { class: 'stepper' }, stepper(1, false), boxes[1], stepper(1, true)),
       done,
       delta,
     );
@@ -203,7 +338,7 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
     return li;
   }
 
-  /** Swipe a row left to remove that set (as long as one set remains). */
+  /** Swipe a row left to remove it (as long as one row remains). */
   function enableSwipeToDelete(li: HTMLLIElement, i: number): void {
     let startX = 0;
     let dx = 0;
@@ -230,7 +365,7 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
         rows.splice(i, 1);
         renderRows();
         persistDraft();
-        toast(`Removed set ${i + 1}`);
+        toast(`Removed ${noun} ${i + 1}`);
       }
     };
     li.addEventListener('pointerup', end);
@@ -252,12 +387,12 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
       type: 'button',
       onClick: () => {
         const previous = rows[rows.length - 1];
-        rows.push(previous ? { weight: previous.weight, reps: previous.reps, done: false } : blankRow());
+        rows.push(previous ? { values: [...previous.values], done: false } : blankRow());
         renderRows();
         persistDraft();
       },
     },
-    '+ Add set',
+    `+ Add ${noun}`,
   );
   const removeButton = h(
     'button',
@@ -276,7 +411,7 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
 
   function showDraftNotice(): void {
     notice.replaceChildren(
-      h('span', null, 'Restored the sets you hadn’t saved yet.'),
+      h('span', null, `Restored the ${noun}s you hadn’t saved yet.`),
       h(
         'button',
         {
@@ -309,43 +444,38 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
     renderRows();
   }
 
-  /** Checks every row; returns the sets in kg, or null after flagging problems. */
-  function collect(): SetEntry[] | null {
-    const sets: SetEntry[] = [];
+  /** Checks every row; returns the entries in the display unit, or null after flagging problems. */
+  function collect(): E[] | null {
+    const entries: E[] = [];
     const problems: string[] = [];
     rows.forEach((row, i) => {
-      const box = inputs[i]!;
-      if (!row.weight.trim() && !row.reps.trim()) return; // an untouched blank row is ignored
-      const weight = parseNumber(row.weight);
-      const reps = parseNumber(row.reps);
-      if (weight === null || weight > MAX_WEIGHT) {
-        problems.push(`Set ${i + 1}: enter a weight (0 for bodyweight).`);
-        box.weight.setAttribute('aria-invalid', 'true');
+      if (!row.values[0].trim() && !row.values[1].trim()) return; // an untouched blank row is ignored
+      const read = kind.read(row.values, i + 1);
+      for (const [box, text] of read.problems) {
+        problems.push(text);
+        inputs[i]![box].setAttribute('aria-invalid', 'true');
       }
-      if (reps === null || !Number.isInteger(reps) || reps < 1 || reps > MAX_REPS) {
-        problems.push(`Set ${i + 1}: enter the reps as a whole number.`);
-        box.reps.setAttribute('aria-invalid', 'true');
-      }
-      if (weight !== null && reps !== null) sets.push({ weight: fromDisplay(weight, unit), reps });
+      if (read.entry && !read.problems.length) entries.push(read.entry);
     });
-    if (!problems.length && !sets.length) problems.push('Enter at least one set.');
+    if (!problems.length && !entries.length) problems.push(`Enter at least one ${noun}.`);
     if (!isISODate(date) || date > today) problems.push('Choose a date that isn’t in the future.');
     if (problems.length) {
       error.textContent = problems.join(' ');
       return null;
     }
-    return sets;
+    return entries;
   }
 
   async function submit(e: SubmitEvent): Promise<void> {
     e.preventDefault();
-    const sets = collect();
-    if (!sets) return;
+    const entries = collect();
+    if (!entries) return;
     const now = new Date().toISOString();
     const trimmedNote = note.trim();
+    const logged = kind.store(entries);
     const session: Session = editing
-      ? { ...editing, date, sets, updatedAt: now }
-      : { id: newId(), exerciseId: exercise.id, date, sets, createdAt: now, ...(dayId ? { dayId } : {}) };
+      ? { ...editing, date, ...logged, updatedAt: now }
+      : { id: newId(), exerciseId: exercise.id, date, ...logged, createdAt: now, ...(dayId ? { dayId } : {}) };
     if (trimmedNote) session.note = trimmedNote;
     else delete session.note;
 
@@ -384,9 +514,9 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
     h(
       'div',
       { class: 'sets-head', 'aria-hidden': 'true' },
-      h('span', null, 'Set'),
-      h('span', null, `Weight (${unit})`),
-      h('span', null, 'Reps'),
+      h('span', null, Noun),
+      h('span', null, kind.fields[0].head),
+      h('span', null, kind.fields[1].head),
       h('span', null, 'Done'),
     ),
     hint,
@@ -403,8 +533,8 @@ export function logForm(exercise: Exercise, sessions: Session[], settings: Setti
     edit(session: Session) {
       editing = session;
       const older = history.filter((s) => s.id !== session.id && (s.date < session.date || (s.date === session.date && s.createdAt < session.createdAt)));
-      compareTo = older[0] ? displaySets(older[0].sets, unit) : [];
-      rows = rowsFrom(displaySets(session.sets, unit));
+      compareTo = older[0] ? kind.entries(older[0]) : [];
+      rows = rowsFrom(kind.entries(session));
       date = session.date;
       note = session.note ?? '';
       dateInput.value = date;

@@ -1,6 +1,6 @@
 import { getSettings, listDays, listExercises, listSessions } from '../db';
 import { h } from '../dom';
-import { daysBetween, displaySets, formatSets, relativeDay, todayISO } from '../format';
+import { daysBetween, formatSession, relativeDay, todayISO } from '../format';
 import { href, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { compareSessions } from '../stats';
@@ -41,7 +41,7 @@ export function byName(a: Exercise, b: Exercise): number {
 
 export function lastSummary(last: Session | undefined, settings: Settings): string {
   if (!last) return 'Not logged yet';
-  return `${formatSets(displaySets(last.sets, settings.unit), settings.unit)} · ${relativeDay(last.date)}`;
+  return `${formatSession(last, settings.unit)} · ${relativeDay(last.date)}`;
 }
 
 /**

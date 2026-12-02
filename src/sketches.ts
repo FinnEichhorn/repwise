@@ -29,6 +29,10 @@ export type SketchKind =
   | 'triceps'
   | 'plank'
   | 'crunch'
+  | 'run'
+  | 'bike'
+  | 'rower'
+  | 'swim'
   | 'weight';
 
 /** Drawn on a 24 × 24 grid. */
@@ -158,6 +162,28 @@ const DRAWINGS: Record<SketchKind, Drawing> = {
     ink: 'M2 20H22M13 19.2L16.5 13.5L20 19.2M13 19.2Q8.5 19.5 7.2 15.2M8.5 15.8L12.5 14',
     heads: [[6.6, 13.2, 1.5]],
   },
+  // Cardio: the red is the moving part (belt, flywheel, chain, water).
+  run: {
+    ink: 'M13 6.2L11 12.5M11 12.5L14.3 15.4L13.6 20.4M11 12.5L9.4 16.4L6 17.4M12.6 7.6L10 9.8L8.2 8.6M12.6 7.6L14.8 10.3L16.9 9',
+    heads: [[13.7, 4.3, 1.6]],
+    red: 'M3.5 21.2H20.5',
+  },
+  bike: {
+    ink: 'M6.5 11.5L9.5 6.4M9.6 7L15.6 8.6M6.5 11.5L11.6 11.2L11 16.6M5 11.8H8M6.8 12L9.6 17.5L15.8 8.8M9.6 17.5L7.5 21M4.5 21H19.5M16.4 18.4L17.6 21',
+    heads: [[10.6, 4.5, 1.6]],
+    discs: [[16.4, 16, 2.4]],
+  },
+  rower: {
+    ink: 'M8 17.5L6.8 11.2M8 17.5L12.4 13.4L16 17.5M6.9 12L5.6 14.6L8.6 14.8M2.5 19.5H20.5M18.8 17V19.5',
+    heads: [[6.3, 9.2, 1.6]],
+    red: 'M8.6 14.8H17.2',
+    discs: [[19.2, 14.8, 2]],
+  },
+  swim: {
+    ink: 'M7 13L18.5 14.3L21.5 13M8 13Q9.6 7.8 4.4 9.2',
+    heads: [[5.2, 12.8, 1.5]],
+    red: 'M2 17.5Q4.5 16 7 17.5T12 17.5T17 17.5T22 17.5',
+  },
   weight: {
     ink: 'M8.5 12H15.5',
     heads: [],
@@ -176,6 +202,11 @@ const RULES: [SketchKind, RegExp][] = [
   ['legPress', /leg press|hack squat/],
   ['hipThrust', /hip thrust|glute bridge|\bbridge/],
   ['lunge', /lunge|split squat|step[- ]?up/],
+  // Cardio comes after lunges ("walking lunge") and before presses ("incline walk").
+  ['bike', /\bbike|cycling|\bcycle\b|\bspin\b|spinning/],
+  ['rower', /rowing|\brower\b|\berg\b|ski[- ]?erg/],
+  ['swim', /swim/],
+  ['run', /\brun|\bjog|sprint|treadmill|\bwalk|stair|elliptical|cross[- ]?trainer|\bhik(e|ing)/],
   ['squat', /squat/],
   ['hinge', /deadlift|\brdl\b|good morning|rack pull|back extension|hyperextension|kettlebell swing/],
   ['crunch', /crunch|sit[- ]?up|leg raise|knee raise|rollout|\bab\b|russian twist|pallof|dead bug|v[- ]?up|hollow|toes to bar/],

@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   daysBetween,
+  displayCardio,
   displaySets,
+  distanceUnit,
   fmtNum,
+  formatCardio,
+  formatDuration,
+  formatSession,
   formatSets,
   formatWeight,
   fromDisplay,
   isISODate,
   lastTrainedLabel,
+  parseDuration,
   parseNumber,
+  plainDuration,
   relativeDay,
+  speedFromDisplay,
+  speedUnit,
   toDisplay,
   todayISO,
 } from '../src/format';
@@ -118,5 +127,70 @@ describe('names', () => {
     expect(validateName('   ')).not.toBeNull();
     expect(validateName('x'.repeat(61))).not.toBeNull();
     expect(validateName('Squat')).toBeNull();
+  });
+});
+
+describe('cardio formatting', () => {
+  it('converts speed between km/h and mph, following the weight unit', () => {
+    expect(speedUnit('kg')).toBe('km/h');
+    expect(speedUnit('lb')).toBe('mph');
+    expect(distanceUnit('lb')).toBe('mi');
+    expect(speedFromDisplay(10, 'kg')).toBe(10);
+    expect(speedFromDisplay(6, 'lb')).toBeCloseTo(9.656, 3);
+    expect(displayCardio([{ seconds: 600, speed: 9.656064 }], 'lb')).toEqual([{ seconds: 600, speed: 6 }]);
+  });
+
+  it.each([
+    [1800, '30 min'],
+    [1530, '25:30 min'],
+    [3600, '1 h'],
+    [3900, '1 h 5 min'],
+    [3930, '1:05:30 h'],
+    [45, '0:45 min'],
+  ])('formatDuration(%i) is %s', (seconds, text) => {
+    expect(formatDuration(seconds)).toBe(text);
+  });
+
+  it.each([
+    ['30', 1800],
+    ['25.5', 1530],
+    ['25,5', 1530],
+    ['25:30', 1530],
+    ['1:05:30', 3930],
+    [' 90 ', 5400],
+  ])('parseDuration(%s) is %i seconds', (text, seconds) => {
+    expect(parseDuration(text)).toBe(seconds);
+  });
+
+  it.each(['', 'abc', '25:60', '1:60:00', '1:2:3:4', '-5', '25:'])('parseDuration rejects %j', (text) => {
+    expect(parseDuration(text)).toBeNull();
+  });
+
+  it('writes a time back the way it is typed', () => {
+    expect(plainDuration(1800)).toBe('30');
+    expect(plainDuration(1530)).toBe('25:30');
+    expect(plainDuration(5405)).toBe('90:05');
+    expect(parseDuration(plainDuration(5405))).toBe(5405);
+  });
+
+  it('summarises one part, several parts, and parts without a speed', () => {
+    expect(formatCardio([{ seconds: 1800, speed: 10 }], 'kg')).toBe('30 min @ 10 km/h · 5 km');
+    expect(
+      formatCardio(
+        [
+          { seconds: 300, speed: 6 },
+          { seconds: 1200, speed: 10 },
+        ],
+        'kg',
+      ),
+    ).toBe('5 min @ 6, 20 min @ 10 km/h · 25 min · 3.83 km');
+    expect(formatCardio([{ seconds: 1200, speed: 0 }], 'kg')).toBe('20 min');
+    expect(formatCardio([{ seconds: 1800, speed: 6 }], 'lb')).toBe('30 min @ 6 mph · 3 mi');
+  });
+
+  it('formats any session by what it holds', () => {
+    const base = { id: 's', exerciseId: 'e', date: '2026-11-01', createdAt: 'x' };
+    expect(formatSession({ ...base, sets: [{ weight: 60, reps: 8 }] }, 'kg')).toBe('1 × 8 @ 60 kg');
+    expect(formatSession({ ...base, sets: [], cardio: [{ seconds: 1800, speed: 10 }] }, 'kg')).toBe('30 min @ 10 km/h · 5 km');
   });
 });

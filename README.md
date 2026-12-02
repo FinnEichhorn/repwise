@@ -9,6 +9,7 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 - **Last time, front and centre.** Opening an exercise shows exactly what you did in your previous session.
 - **Different weight per set.** Each set is its own row (weight and reps) with −/+ buttons. The form starts pre-filled with last session's sets, and each row shows how it compares with the same set last time.
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
+- **Cardio too.** Cardio exercises (treadmill, bike, rower and more in the exercise bank, or any exercise you mark as cardio) log time and speed instead of weight and reps. Add a part for a warm-up or a change of speed; distance is worked out for you, and the chart shows distance, time or average speed.
 - **Works offline** once it's been opened, and installs to your phone's home screen like an app.
 - **Private.** Your data stays on your device (IndexedDB). There are no accounts and no server. Export a backup file from Settings now and then.
 
@@ -46,7 +47,8 @@ After you push changes, the installed app updates itself the next time you open 
 - **Settings → Export backup** saves a JSON file. **Restore from backup** replaces everything on the device with that file, and only after it has been fully checked. A reminder appears on the home screen if you've logged 10+ sessions and haven't exported for 30 days.
 - Backups include your split. Backups made before splits existed still restore, with no days set up.
 - Sessions remember which day they were logged under, so "last trained" on the opening screen is right even when an exercise is in several days.
-- Weights are stored in kilograms. Switching to pounds only changes how they are shown and entered.
+- Weights are stored in kilograms and cardio speeds in km/h. Switching to pounds only changes how they are shown and entered (speeds then show in mph).
+- Backups made before cardio existed still restore; everything in them is strength.
 
 ## How it works
 

@@ -1,5 +1,5 @@
-import { isUniform, round2 } from './stats';
-import type { SetEntry, Unit } from './types';
+import { cardioDistance, cardioSeconds, isUniform, round2 } from './stats';
+import type { CardioEntry, Session, SetEntry, Unit } from './types';
 
 export const LB_PER_KG = 2.2046226218;
 
@@ -49,6 +49,92 @@ export function formatSets(sets: readonly SetEntry[], unit: Unit): string {
   }
   const list = sets.map((s) => `${s.weight === 0 ? 'BW' : fmtNum(s.weight)}×${s.reps}`).join(' · ');
   return sets.some((s) => s.weight > 0) ? `${list} ${unit}` : list;
+}
+
+// ---- Cardio. Speed is stored in km/h and shown in km/h or mph, following the weight unit. ----
+
+export const KM_PER_MI = 1.609344;
+
+export function speedUnit(unit: Unit): 'km/h' | 'mph' {
+  return unit === 'kg' ? 'km/h' : 'mph';
+}
+
+export function distanceUnit(unit: Unit): 'km' | 'mi' {
+  return unit === 'kg' ? 'km' : 'mi';
+}
+
+/** What the user typed -> stored km/h. */
+export function speedFromDisplay(value: number, unit: Unit): number {
+  return unit === 'kg' ? value : value * KM_PER_MI;
+}
+
+/** Cardio entries converted for display, rounded the same way as weights. */
+export function displayCardio(entries: readonly CardioEntry[], unit: Unit): CardioEntry[] {
+  return entries.map((e) => ({
+    seconds: e.seconds,
+    speed: unit === 'kg' ? round2(e.speed) : Math.round((e.speed / KM_PER_MI) * 10) / 10,
+  }));
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** 1800 -> "30 min", 1530 -> "25:30 min", 3900 -> "1 h 5 min", 3930 -> "1:05:30 h". */
+export function formatDuration(seconds: number): string {
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (s === 0) return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+  return h ? `${h}:${pad2(m)}:${pad2(s)} h` : `${m}:${pad2(s)} min`;
+}
+
+/** Seconds as typed in the time box: whole minutes as "30", otherwise "25:30" (minutes:seconds). */
+export function plainDuration(seconds: number): string {
+  const total = Math.round(seconds);
+  const minutes = Math.floor(total / 60);
+  const s = total % 60;
+  return s === 0 ? String(minutes) : `${minutes}:${pad2(s)}`;
+}
+
+/**
+ * Reads a time box in seconds: minutes ("30", "25.5"), minutes:seconds
+ * ("25:30"), or hours:minutes:seconds ("1:05:30"). Null when unreadable.
+ */
+export function parseDuration(text: string): number | null {
+  const cleaned = text.trim();
+  const parts = cleaned.split(':');
+  if (parts.length === 1) {
+    const minutes = parseNumber(cleaned);
+    return minutes === null ? null : Math.round(minutes * 60);
+  }
+  if (parts.length > 3 || !parts.every((p) => /^\d+$/.test(p))) return null;
+  const [a, b, c] = parts.map(Number) as [number, number, number?];
+  if (c === undefined) return b < 60 ? a * 60 + b : null;
+  return b < 60 && c < 60 ? a * 3600 + b * 60 + c : null;
+}
+
+/**
+ * "30 min @ 10 km/h · 5 km". Several parts are listed with the total:
+ * "5 min @ 6, 20 min @ 10 km/h · 25 min · 3.83 km". Parts without a speed
+ * show only their time. Expects entries already in the display unit.
+ */
+export function formatCardio(entries: readonly CardioEntry[], unit: Unit): string {
+  if (!entries.length) return 'Nothing logged';
+  const su = speedUnit(unit);
+  const anySpeed = entries.some((e) => e.speed > 0);
+  const part = (e: CardioEntry) => (e.speed > 0 ? `${formatDuration(e.seconds)} @ ${fmtNum(e.speed)}` : formatDuration(e.seconds));
+  const pieces = [entries.map(part).join(', ') + (anySpeed ? ` ${su}` : '')];
+  if (entries.length > 1) pieces.push(formatDuration(cardioSeconds(entries)));
+  const distance = cardioDistance(entries);
+  if (distance > 0) pieces.push(`${fmtNum(distance)} ${distanceUnit(unit)}`);
+  return pieces.join(' · ');
+}
+
+/** One line for any session: its sets, or its cardio. */
+export function formatSession(session: Session, unit: Unit): string {
+  return session.cardio?.length
+    ? formatCardio(displayCardio(session.cardio, unit), unit)
+    : formatSets(displaySets(session.sets, unit), unit);
 }
 
 // ---- Dates. Sessions store a local calendar day as YYYY-MM-DD. ----

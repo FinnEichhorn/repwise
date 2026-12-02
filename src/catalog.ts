@@ -1,11 +1,12 @@
 import { cleanName, nameKey, validateName } from './names';
-import type { Exercise } from './types';
+import type { Exercise, ExerciseKind } from './types';
 
 // The built-in exercise bank, and search across it and the user's own
 // exercises. Bank entries only become real exercises once the user adds one.
 // No storage or DOM here.
 
-export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core'] as const;
+/** The bank's groups: muscle groups, plus Cardio. */
+export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Cardio'] as const;
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
 
 export interface BankEntry {
@@ -116,11 +117,31 @@ const BANK_NAMES: Record<MuscleGroup, string[]> = {
     'Dead bug',
     'Decline sit-up',
   ],
+  Cardio: [
+    'Treadmill run',
+    'Treadmill walk',
+    'Incline walk',
+    'Outdoor run',
+    'Walk',
+    'Stationary bike',
+    'Cycling',
+    'Rowing machine',
+    'Elliptical',
+    'Stair climber',
+    'Swimming',
+  ],
 };
 
 export const EXERCISE_BANK: readonly BankEntry[] = MUSCLE_GROUPS.flatMap((group) =>
   BANK_NAMES[group].map((name) => ({ name, group })),
 );
+
+const CARDIO_KEYS = new Set(BANK_NAMES.Cardio.map(nameKey));
+
+/** Cardio for the bank's cardio exercises; anything else, including names the user made up, is strength. */
+export function kindForName(name: string): ExerciseKind {
+  return CARDIO_KEYS.has(nameKey(name)) ? 'cardio' : 'strength';
+}
 
 export interface BankSearch {
   /** The user's exercises that match, A–Z. */

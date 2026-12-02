@@ -37,6 +37,14 @@ describe('sketchFor', () => {
     ['Stiff-leg deadlift', 'hinge'],
     ['Decline sit-up', 'crunch'],
     ['Side plank', 'plank'],
+    ['Treadmill run', 'run'],
+    ['Incline walk', 'run'],
+    ['Walking lunge', 'lunge'],
+    ['Stair climber', 'run'],
+    ['Stationary bike', 'bike'],
+    ['Rowing machine', 'rower'],
+    ['Seated cable row', 'row'],
+    ['Swimming', 'swim'],
   ])('%s → %s', (name, kind) => {
     expect(sketchFor(name)).toBe(kind);
   });

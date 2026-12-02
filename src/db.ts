@@ -1,9 +1,10 @@
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from './backup';
 import { APP_ID, APP_NAME } from './brand';
+import { kindForName } from './catalog';
 import { newId } from './id';
 import { cleanName, nameKey, validateName } from './names';
 import { sortDays, validateDayName, withMembership } from './split';
-import { DEFAULT_SETTINGS, type Exercise, type Session, type Settings, type SplitDay } from './types';
+import { DEFAULT_SETTINGS, type Exercise, type ExerciseKind, type Session, type Settings, type SplitDay } from './types';
 
 // All data lives in the browser's IndexedDB on this device.
 
@@ -156,17 +157,24 @@ function checkName(name: string): void {
   if (error) throw new InvalidInputError(error);
 }
 
-/** Creates an exercise and appends it to the given days. */
-export async function addExercise(name: string, dayIds: readonly string[] = []): Promise<Exercise> {
+/** Strength exercises are stored without a kind, the same as before cardio existed. */
+function newExercise(name: string, kind: ExerciseKind, createdAt: string): Exercise {
+  return { id: newId(), name: cleanName(name), nameKey: nameKey(name), ...(kind === 'cardio' ? { kind } : {}), createdAt };
+}
+
+/**
+ * Creates an exercise and appends it to the given days. Without a `kind`,
+ * a cardio name from the bank ("Rowing machine") makes a cardio exercise.
+ */
+export async function addExercise(
+  name: string,
+  dayIds: readonly string[] = [],
+  kind: ExerciseKind = kindForName(name),
+): Promise<Exercise> {
   checkName(name);
   const existing = await findExerciseByName(name);
   if (existing) throw new DuplicateExerciseError(existing);
-  const exercise: Exercise = {
-    id: newId(),
-    name: cleanName(name),
-    nameKey: nameKey(name),
-    createdAt: new Date().toISOString(),
-  };
+  const exercise = newExercise(name, kind, new Date().toISOString());
   await withTx(['exercises', 'days'], 'readwrite', (tx) => {
     tx.objectStore('exercises').add(exercise);
     const days = tx.objectStore('days');
@@ -188,6 +196,24 @@ export async function renameExercise(id: string, name: string): Promise<Exercise
     tx.objectStore('exercises').put(renamed);
   });
   return renamed;
+}
+
+/**
+ * Switches an exercise between strength and cardio. Only allowed before
+ * anything is logged, so one exercise never mixes sets and cardio.
+ */
+export async function setExerciseKind(id: string, kind: ExerciseKind): Promise<Exercise> {
+  const exercise = await getExercise(id);
+  if (!exercise) throw new InvalidInputError('That exercise no longer exists.');
+  if ((await listSessions(id)).length) {
+    throw new InvalidInputError('This exercise already has sessions, so it can’t switch between strength and cardio.');
+  }
+  const { kind: _old, ...rest } = exercise;
+  const changed: Exercise = kind === 'cardio' ? { ...rest, kind } : rest;
+  await withTx(['exercises'], 'readwrite', (tx) => {
+    tx.objectStore('exercises').put(changed);
+  });
+  return changed;
 }
 
 /** Deletes the exercise, every session logged for it, and its place in any day. */
@@ -318,7 +344,7 @@ export async function addExercisesToDayByName(dayId: string, names: readonly str
       request.onsuccess = () => {
         let exercise = request.result;
         if (!exercise) {
-          exercise = { id: newId(), name, nameKey: key, createdAt };
+          exercise = newExercise(name, kindForName(name), createdAt);
           store.add(exercise);
         }
         resolved[i] = exercise;
@@ -358,7 +384,9 @@ export function listSessions(exerciseId?: string): Promise<Session[]> {
 
 /** Adds the session, or replaces it if one with the same id exists. */
 export function saveSession(session: Session): Promise<void> {
-  if (session.sets.length === 0) return Promise.reject(new InvalidInputError('A session needs at least one set.'));
+  if (session.sets.length === 0 && !session.cardio?.length) {
+    return Promise.reject(new InvalidInputError('A session needs at least one set.'));
+  }
   return withTx(['sessions'], 'readwrite', (tx) => {
     tx.objectStore('sessions').put(session);
   });

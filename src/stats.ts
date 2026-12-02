@@ -1,4 +1,4 @@
-import type { Session, SetEntry } from './types';
+import type { CardioEntry, Session, SetEntry } from './types';
 
 // Pure calculations. They work in whatever unit the sets are in, as long as
 // every set passed in uses the same one.
@@ -58,10 +58,31 @@ export function lastSession(sessions: readonly Session[]): Session | undefined {
 }
 
 /**
- * weight: heaviest set ever. e1rm: best estimated one-rep max ever.
- * reps: most reps in one bodyweight set ever.
+ * Strength — weight: heaviest set ever. e1rm: best estimated one-rep max
+ * ever. reps: most reps in one bodyweight set ever.
+ * Cardio — distance: farthest session. time: longest session. speed:
+ * fastest part.
  */
-export type PRKind = 'weight' | 'e1rm' | 'reps';
+export type PRKind = 'weight' | 'e1rm' | 'reps' | 'distance' | 'time' | 'speed';
+
+/** What each session is measured on for records, in the order PRs are reported. */
+function recordValues(session: Session): [PRKind, number][] | null {
+  const cardio = session.cardio ?? [];
+  if (cardio.length) {
+    return [
+      ['distance', cardioDistance(cardio)],
+      ['time', cardioSeconds(cardio)],
+      ['speed', topSpeed(cardio)],
+    ];
+  }
+  const sets = session.sets;
+  if (sets.length === 0) return null;
+  return [
+    ['weight', topSet(sets)?.weight ?? 0],
+    ['e1rm', bestE1RM(sets)],
+    ['reps', sets.filter((s) => s.weight === 0).reduce((m, s) => Math.max(m, s.reps), 0)],
+  ];
+}
 
 /**
  * Which sessions set a personal record, compared with every session before
@@ -70,30 +91,66 @@ export type PRKind = 'weight' | 'e1rm' | 'reps';
 export function detectPRs(sessions: readonly Session[]): Map<string, PRKind[]> {
   const result = new Map<string, PRKind[]>();
   let seenAny = false;
-  let maxWeight = 0;
-  let maxE1RM = 0;
-  let maxBodyweightReps = 0;
+  const best = new Map<PRKind, number>();
 
   for (const session of oldestFirst(sessions)) {
-    if (session.sets.length === 0) continue;
-    const weight = topSet(session.sets)?.weight ?? 0;
-    const e1rm = bestE1RM(session.sets);
-    const bwReps = session.sets.filter((s) => s.weight === 0).reduce((m, s) => Math.max(m, s.reps), 0);
-
+    const values = recordValues(session);
+    if (!values) continue;
     if (seenAny) {
-      const kinds: PRKind[] = [];
-      if (weight > maxWeight + EPSILON) kinds.push('weight');
-      if (e1rm > maxE1RM + EPSILON) kinds.push('e1rm');
-      if (bwReps > maxBodyweightReps) kinds.push('reps');
+      const kinds = values.filter(([kind, value]) => value > (best.get(kind) ?? 0) + EPSILON).map(([kind]) => kind);
       if (kinds.length) result.set(session.id, kinds);
     }
-
     seenAny = true;
-    maxWeight = Math.max(maxWeight, weight);
-    maxE1RM = Math.max(maxE1RM, e1rm);
-    maxBodyweightReps = Math.max(maxBodyweightReps, bwReps);
+    for (const [kind, value] of values) best.set(kind, Math.max(best.get(kind) ?? 0, value));
   }
   return result;
+}
+
+// ---- Cardio. Like sets, these work in whatever unit the entries are in. ----
+
+export function cardioSeconds(entries: readonly CardioEntry[]): number {
+  return entries.reduce((sum, e) => sum + e.seconds, 0);
+}
+
+/** Distance covered, in the speed's unit (km for km/h, miles for mph). */
+export function cardioDistance(entries: readonly CardioEntry[]): number {
+  return entries.reduce((sum, e) => sum + (e.speed * e.seconds) / 3600, 0);
+}
+
+/** Average speed over the parts that have one; 0 when none do. */
+export function averageSpeed(entries: readonly CardioEntry[]): number {
+  const timed = entries.filter((e) => e.speed > 0);
+  const hours = cardioSeconds(timed) / 3600;
+  return hours > 0 ? cardioDistance(timed) / hours : 0;
+}
+
+export function topSpeed(entries: readonly CardioEntry[]): number {
+  return entries.reduce((best, e) => Math.max(best, e.speed), 0);
+}
+
+export interface CardioDelta {
+  seconds: number;
+  speed: number;
+}
+
+/** Change from the same-numbered part last time; null when there was no such part. */
+export function compareCardio(previous: CardioEntry | undefined, current: CardioEntry): CardioDelta | null {
+  if (!previous) return null;
+  return { seconds: current.seconds - previous.seconds, speed: round2(current.speed - previous.speed) };
+}
+
+export type CardioMetric = 'distance' | 'time' | 'speed';
+
+/** distance in the speed's unit, time in minutes, speed as the average. */
+export function cardioMetricValue(entries: readonly CardioEntry[], metric: CardioMetric): number {
+  switch (metric) {
+    case 'distance':
+      return round2(cardioDistance(entries));
+    case 'time':
+      return round2(cardioSeconds(entries) / 60);
+    case 'speed':
+      return round2(averageSpeed(entries));
+  }
 }
 
 export interface SetDelta {

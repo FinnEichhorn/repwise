@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  averageSpeed,
   bestE1RM,
+  cardioDistance,
+  cardioMetricValue,
+  cardioSeconds,
+  compareCardio,
   compareSet,
   detectPRs,
   estimate1RM,
@@ -9,6 +14,7 @@ import {
   metricValue,
   newestFirst,
   topSet,
+  topSpeed,
   totalReps,
   volume,
 } from '../src/stats';
@@ -145,5 +151,53 @@ describe('metricValue', () => {
     expect(metricValue(s, 'e1rm')).toBe(81.67);
     expect(metricValue(s, 'volume')).toBe(950);
     expect(metricValue(s, 'reps')).toBe(15);
+  });
+});
+
+describe('cardio', () => {
+  const cardio = (date: string, ...parts: [number, number][]): Session => ({
+    ...session(date, []),
+    cardio: parts.map(([seconds, speed]) => ({ seconds, speed })),
+  });
+
+  it('adds up time and distance, and averages speed over the parts that have one', () => {
+    const parts = [
+      { seconds: 300, speed: 6 },
+      { seconds: 1200, speed: 10 },
+      { seconds: 600, speed: 0 },
+    ];
+    expect(cardioSeconds(parts)).toBe(2100);
+    expect(cardioDistance(parts)).toBeCloseTo(0.5 + 3.3333, 3);
+    expect(averageSpeed(parts)).toBeCloseTo(9.2, 6); // 3.83 km over the 25 timed minutes
+    expect(topSpeed(parts)).toBe(10);
+  });
+
+  it('has no average speed when nothing has a speed', () => {
+    expect(averageSpeed([{ seconds: 600, speed: 0 }])).toBe(0);
+    expect(cardioMetricValue([{ seconds: 600, speed: 0 }], 'distance')).toBe(0);
+  });
+
+  it('gives chart values: distance, minutes and average speed', () => {
+    const parts = [{ seconds: 1800, speed: 10 }];
+    expect(cardioMetricValue(parts, 'distance')).toBe(5);
+    expect(cardioMetricValue(parts, 'time')).toBe(30);
+    expect(cardioMetricValue(parts, 'speed')).toBe(10);
+  });
+
+  it('compares a part with the same part last time', () => {
+    expect(compareCardio({ seconds: 1800, speed: 10 }, { seconds: 1860, speed: 10.5 })).toEqual({ seconds: 60, speed: 0.5 });
+    expect(compareCardio(undefined, { seconds: 1800, speed: 10 })).toBeNull();
+  });
+
+  it('finds distance, time and speed records', () => {
+    const first = cardio('2026-11-01', [1800, 10]);
+    const longer = cardio('2026-11-03', [2400, 9]); // 40 min, 6 km: farther and longer, not faster
+    const faster = cardio('2026-11-05', [600, 12]); // short sprint: fastest only
+    const same = cardio('2026-11-07', [600, 12]);
+    const prs = detectPRs([same, faster, longer, first]);
+    expect(prs.get(first.id)).toBeUndefined();
+    expect(prs.get(longer.id)).toEqual(['distance', 'time']);
+    expect(prs.get(faster.id)).toEqual(['speed']);
+    expect(prs.get(same.id)).toBeUndefined();
   });
 });

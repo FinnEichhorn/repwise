@@ -6,13 +6,29 @@ export interface SetEntry {
   reps: number;
 }
 
+/** One stretch of cardio at a steady pace. Speed is always stored in km/h; 0 means not recorded. */
+export interface CardioEntry {
+  /** Whole seconds. */
+  seconds: number;
+  speed: number;
+}
+
+/** Strength exercises log weight × reps; cardio logs time and speed. */
+export type ExerciseKind = 'strength' | 'cardio';
+
 export interface Exercise {
   id: string;
   /** Display name, as the user typed it (whitespace tidied). */
   name: string;
   /** Lower-cased name used to stop duplicates like "Bench press" / "bench press". */
   nameKey: string;
+  /** Absent means strength, so exercises saved before cardio existed need no change. */
+  kind?: ExerciseKind;
   createdAt: string;
+}
+
+export function isCardio(exercise: Pick<Exercise, 'kind'>): boolean {
+  return exercise.kind === 'cardio';
 }
 
 export interface Session {
@@ -20,7 +36,10 @@ export interface Session {
   exerciseId: string;
   /** Local calendar day, YYYY-MM-DD. */
   date: string;
+  /** Strength sets. Empty for a cardio session. */
   sets: SetEntry[];
+  /** Cardio parts (e.g. a warm-up and the main run), for cardio exercises only. */
+  cardio?: CardioEntry[];
   note?: string;
   /** The split day it was logged under, when opened from a day. */
   dayId?: string;

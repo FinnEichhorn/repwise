@@ -1,7 +1,9 @@
+import { kindForName } from '../catalog';
 import { DuplicateExerciseError, addExercise, addExercisesToDay, listDays } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { MAX_NAME_LENGTH } from '../names';
 import { go } from '../router';
+import type { ExerciseKind } from '../types';
 import { dayChips } from './parts';
 import type { View } from './view';
 
@@ -10,6 +12,37 @@ export async function newExerciseView(dayId?: string): Promise<View> {
   const days = await listDays();
   const fromDay = days.find((d) => d.id === dayId);
   let selected = fromDay ? [fromDay.id] : [];
+  let kind: ExerciseKind = 'strength';
+  /** Until the user picks, a cardio name from the bank ("Rowing machine") picks cardio for them. */
+  let kindChosen = false;
+
+  const kindButtons = h(
+    'div',
+    { class: 'segmented', role: 'radiogroup', 'aria-labelledby': 'exercise-kind-label' },
+    ...(['strength', 'cardio'] as const).map((k) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': String(k === kind),
+          'data-kind': k,
+          onClick: () => {
+            kindChosen = true;
+            setKind(k);
+          },
+        },
+        k === 'strength' ? 'Strength' : 'Cardio',
+      ),
+    ),
+  );
+  const kindHint = h('p', { class: 'muted small' });
+  function setKind(k: ExerciseKind): void {
+    kind = k;
+    for (const b of kindButtons.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.kind === k));
+    kindHint.textContent = k === 'cardio' ? 'Log time and speed instead of weight × reps.' : 'Log weight × reps for each set.';
+  }
+  setKind(kind);
 
   const error = h('p', { class: 'error', role: 'alert', id: 'exercise-name-error' });
   const input = h('input', {
@@ -23,6 +56,9 @@ export async function newExerciseView(dayId?: string): Promise<View> {
     placeholder: 'e.g. Dumbbell shoulder press',
     'aria-describedby': 'exercise-name-error',
     'data-autofocus': true,
+    onInput: () => {
+      if (!kindChosen) setKind(kindForName(input.value));
+    },
   });
 
   const form = h(
@@ -32,7 +68,7 @@ export async function newExerciseView(dayId?: string): Promise<View> {
       onSubmit: async (e: SubmitEvent) => {
         e.preventDefault();
         try {
-          const exercise = await addExercise(input.value, selected);
+          const exercise = await addExercise(input.value, selected, kind);
           go({ name: 'exercise', id: exercise.id, dayId: fromDay?.id });
         } catch (err) {
           if (err instanceof DuplicateExerciseError) {
@@ -52,6 +88,9 @@ export async function newExerciseView(dayId?: string): Promise<View> {
     h('label', { for: 'exercise-name' }, 'Exercise name'),
     input,
     error,
+    h('p', { class: 'field-label', id: 'exercise-kind-label' }, 'Type'),
+    kindButtons,
+    kindHint,
     days.length
       ? [
           h('p', { class: 'field-label' }, 'Days it’s part of', h('span', { class: 'muted small' }, ' (tap any number)')),
