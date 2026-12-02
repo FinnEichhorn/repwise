@@ -138,11 +138,25 @@ export function daysEditor(days: SplitDay[], exercises: Exercise[]): HTMLElement
         moveButtons(day.name, i, days.length, (delta) =>
           attempt(() => reorderDays(moveItem(days, i, delta).map((d) => d.id))),
         ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'icon-btn danger',
+            'aria-label': `Delete ${day.name}`,
+            onClick: () => {
+              if (!confirm(`Delete the day “${day.name}”? Its exercises and their history are kept.`)) return;
+              void attempt(() => deleteDay(day.id), `Deleted ${day.name}`);
+            },
+          },
+          '✕',
+        ),
       );
     }),
   );
+  const note = days.length ? h('p', { class: 'muted small' }, '✕ deletes the day. Its exercises and their history are kept.') : null;
 
-  return h('div', { class: 'stack' }, days.length ? list : null, form, error);
+  return h('div', { class: 'stack' }, days.length ? list : null, note, form, error);
 }
 
 /**
