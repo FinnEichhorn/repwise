@@ -1,17 +1,19 @@
 import {
   DuplicateDayError,
   addDay,
-  addExercisesToDay,
+  addExercisesToDayByName,
   deleteDay,
   renameDay,
   reorderDays,
   setDayExercises,
 } from '../db';
+import { MUSCLE_GROUPS, searchBank } from '../catalog';
 import { errorMessage, h, toast } from '../dom';
+import { nameKey } from '../names';
 import { go, href, rerender } from '../router';
 import { MAX_DAY_NAME_LENGTH, exercisesInDay, moveItem } from '../split';
 import type { Exercise, SplitDay } from '../types';
-import { byName, loadAll, moveButtons } from './parts';
+import { loadAll, moveButtons } from './parts';
 import type { View } from './view';
 
 async function attempt(action: () => Promise<unknown>, success?: string): Promise<void> {
@@ -142,52 +144,94 @@ export function daysEditor(days: SplitDay[], exercises: Exercise[]): HTMLElement
   return h('div', { class: 'stack' }, days.length ? list : null, form, error);
 }
 
-/** Checklist of exercises not yet in `day`, with "Add selected". */
+/**
+ * Search across the user's exercises (including any taken out of this day)
+ * and the built-in bank; tick several, then add them to `day` in the order
+ * ticked. A typed name that matches nothing can be created the same way.
+ */
 export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElement {
-  const candidates = exercises.filter((e) => !day.exerciseIds.includes(e.id)).sort(byName);
-  const newLink = h('a', { class: 'button secondary', href: href({ name: 'new', dayId: day.id }) }, '+ New exercise');
-  if (!candidates.length) {
-    return h(
-      'div',
-      { class: 'stack' },
-      h('p', { class: 'muted' }, exercises.length ? `All your exercises are already in ${day.name}.` : 'You haven’t created any exercises yet.'),
-      newLink,
-    );
-  }
-  const chosen = new Set<string>();
+  const exclude = new Set(day.exerciseIds);
+  /** nameKey -> display name, in the order ticked. Survives changing the search. */
+  const chosen = new Map<string, string>();
+  const results = h('div', { class: 'pick-results' });
+  const selected = h('p', { class: 'muted small', 'aria-live': 'polite' });
   const addButton = h('button', { class: 'primary', type: 'button', disabled: true }, 'Add selected');
-  const update = () => {
+
+  const update = (): void => {
     addButton.disabled = chosen.size === 0;
     addButton.textContent = chosen.size ? `Add ${chosen.size} to ${day.name}` : 'Add selected';
+    selected.textContent = chosen.size ? `Selected: ${[...chosen.values()].join(', ')}` : '';
   };
-  addButton.addEventListener('click', () =>
-    attempt(
-      // Keep the alphabetical order of the list for what gets appended.
-      () => addExercisesToDay(day.id, candidates.filter((e) => chosen.has(e.id)).map((e) => e.id)),
-      `Added to ${day.name}`,
-    ),
-  );
-  return h(
-    'div',
-    { class: 'stack' },
-    h(
-      'ul',
-      { class: 'pick-list' },
-      ...candidates.map((exercise) => {
-        const box = h('input', {
-          type: 'checkbox',
-          onChange: () => {
-            if (box.checked) chosen.add(exercise.id);
-            else chosen.delete(exercise.id);
-            update();
-          },
-        });
-        return h('li', null, h('label', { class: 'pick-row' }, box, h('span', null, exercise.name)));
-      }),
-    ),
-    addButton,
-    newLink,
-  );
+
+  const row = (name: string, options: { label?: string; tag?: string } = {}): HTMLLIElement => {
+    const key = nameKey(name);
+    const box = h('input', {
+      type: 'checkbox',
+      checked: chosen.has(key),
+      onChange: () => {
+        if (box.checked) chosen.set(key, name);
+        else chosen.delete(key);
+        update();
+      },
+    });
+    return h(
+      'li',
+      null,
+      h(
+        'label',
+        { class: 'pick-row' },
+        box,
+        h('span', { class: 'pick-name' }, options.label ?? name),
+        options.tag && h('span', { class: 'pick-tag' }, options.tag),
+      ),
+    );
+  };
+
+  const section = (title: string, rows: HTMLLIElement[]): HTMLElement[] =>
+    rows.length ? [h('h3', { class: 'pick-heading' }, title), h('ul', { class: 'pick-list' }, ...rows)] : [];
+
+  function render(query: string): void {
+    const { yours, bank, create } = searchBank(query, exercises, { exclude });
+    const searching = query.trim() !== '';
+    const parts = [
+      ...section('Your exercises', yours.map((e) => row(e.name))),
+      ...(searching
+        ? section('From the bank', bank.map((b) => row(b.name, { tag: b.group })))
+        : MUSCLE_GROUPS.flatMap((group) => section(group, bank.filter((b) => b.group === group).map((b) => row(b.name))))),
+      ...(create ? section('New exercise', [row(create, { label: `+ Create “${create}”` })]) : []),
+    ];
+    results.replaceChildren(
+      ...(parts.length
+        ? parts
+        : [h('p', { class: 'muted pick-empty' }, searching ? 'Nothing matches.' : `Everything is already in ${day.name}.`)]),
+    );
+    results.scrollTop = 0;
+  }
+
+  const search = h('input', {
+    type: 'search',
+    class: 'search',
+    placeholder: 'Search, or type a new exercise',
+    'aria-label': 'Search exercises',
+    autocomplete: 'off',
+    autocapitalize: 'words',
+    enterkeyhint: 'search',
+    onInput: () => render(search.value),
+    onKeydown: (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      search.blur(); // put the phone keyboard away so the results are visible
+    },
+  });
+
+  addButton.addEventListener('click', () => {
+    addButton.disabled = true;
+    void attempt(() => addExercisesToDayByName(day.id, [...chosen.values()]), `Added to ${day.name}`).finally(update);
+  });
+
+  render('');
+  update();
+  return h('div', { class: 'stack' }, search, results, selected, addButton);
 }
 
 export async function splitView(): Promise<View> {
@@ -270,7 +314,7 @@ export async function splitDayView(dayId: string): Promise<View> {
       { class: 'card stack' },
       h('h2', null, 'Exercises, in order'),
       list,
-      inDay.length > 1 && h('p', { class: 'muted small' }, 'Removing an exercise from a day keeps its history.'),
+      inDay.length > 0 && h('p', { class: 'muted small' }, '✕ only takes it out of this day. It keeps its history, and you can add it back below any time.'),
     ),
     h('section', { class: 'card stack' }, h('h2', null, 'Add exercises'), exercisePicker(day, exercises)),
     h('a', { class: 'button primary', href: href({ name: 'day', dayId: day.id }) }, `Done: go to ${day.name}`),

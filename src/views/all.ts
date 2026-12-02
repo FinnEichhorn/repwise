@@ -1,10 +1,11 @@
+import { searchBank, type BankEntry } from '../catalog';
 import { DuplicateExerciseError, addExercise } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { nameKey } from '../names';
 import { go, href } from '../router';
 import { daysContaining } from '../split';
 import type { Exercise } from '../types';
-import { byName, lastSummary, latestByExercise, type AppData, exerciseRow } from './parts';
+import { lastSummary, latestByExercise, type AppData, exerciseRow } from './parts';
 
 /** Opens the exercise with this name, creating it first if it's new. */
 async function openOrCreate(name: string): Promise<void> {
@@ -21,9 +22,10 @@ async function openOrCreate(name: string): Promise<void> {
 export function allExercisesList(data: AppData): HTMLElement {
   const { exercises, sessions, days, settings } = data;
   const latest = latestByExercise(sessions);
-  const sorted = [...exercises].sort(byName);
 
   const list = h('ul', { class: 'exercise-list' });
+  const bankList = h('ul', { class: 'exercise-list' });
+  const bankSection = h('div', { hidden: true }, h('h3', { class: 'pick-heading' }, 'From the bank'), bankList);
   const noMatch = h('div', { class: 'no-match', hidden: true });
 
   const dayLabel = (e: Exercise): string | undefined => {
@@ -32,17 +34,38 @@ export function allExercisesList(data: AppData): HTMLElement {
     return names.length ? names.join(' · ') : 'Not in a day';
   };
 
+  /** A bank exercise: tapping it adds it to the user's exercises and opens it. */
+  const bankRow = (entry: BankEntry): HTMLLIElement =>
+    h(
+      'li',
+      null,
+      h(
+        'button',
+        { type: 'button', class: 'exercise-link bank-link', onClick: () => openOrCreate(entry.name) },
+        h(
+          'span',
+          { class: 'ex-text' },
+          h('span', { class: 'exercise-name' }, entry.name),
+          h('span', { class: 'exercise-meta' }, `${entry.group} · tap to add`),
+        ),
+      ),
+    );
+
   function render(query: string): void {
-    const key = nameKey(query);
-    const visible = key ? sorted.filter((e) => e.nameKey.includes(key)) : sorted;
+    const searching = query.trim() !== '';
+    const { yours, bank, create } = searchBank(query, exercises);
     list.replaceChildren(
-      ...visible.map((e) =>
+      ...yours.map((e) =>
         exerciseRow(e, { route: { name: 'exercise', id: e.id }, meta: lastSummary(latest.get(e.id), settings), extra: dayLabel(e) }),
       ),
     );
-    noMatch.hidden = !key || sorted.some((e) => e.nameKey === key);
+    list.hidden = !yours.length;
+    // The bank only shows while searching, so the unsearched list is just the user's own.
+    bankList.replaceChildren(...(searching ? bank.map(bankRow) : []));
+    bankSection.hidden = !bankList.childElementCount;
+    noMatch.hidden = !create;
     noMatch.replaceChildren(
-      h('button', { class: 'secondary', type: 'button', onClick: () => openOrCreate(query) }, `+ Add "${query.trim()}"`),
+      h('button', { class: 'secondary', type: 'button', onClick: () => openOrCreate(query) }, `+ Add "${create ?? ''}"`),
     );
   }
 
@@ -57,10 +80,12 @@ export function allExercisesList(data: AppData): HTMLElement {
     onKeydown: (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || !search.value.trim()) return;
       const key = nameKey(search.value);
-      const matches = sorted.filter((x) => x.nameKey.includes(key));
-      const target = sorted.find((x) => x.nameKey === key) ?? (matches.length === 1 ? matches[0] : undefined);
-      if (target) go({ name: 'exercise', id: target.id });
-      else if (matches.length === 0) void openOrCreate(search.value);
+      const { yours, bank } = searchBank(search.value, exercises);
+      const mine = yours.find((x) => x.nameKey === key) ?? (yours.length === 1 && !bank.length ? yours[0] : undefined);
+      const fromBank = bank.find((b) => nameKey(b.name) === key) ?? (bank.length === 1 && !yours.length ? bank[0] : undefined);
+      if (mine) go({ name: 'exercise', id: mine.id });
+      else if (fromBank) void openOrCreate(fromBank.name);
+      else if (!yours.length && !bank.length) void openOrCreate(search.value);
     },
   });
   render('');
@@ -69,7 +94,10 @@ export function allExercisesList(data: AppData): HTMLElement {
     return h(
       'div',
       { class: 'stack' },
-      h('div', { class: 'empty' }, h('p', { class: 'empty-title' }, 'No exercises yet'), h('p', null, 'Add the first one you’re doing today.')),
+      h('div', { class: 'empty' }, h('p', { class: 'empty-title' }, 'No exercises yet'), h('p', null, 'Search for the first one you’re doing today.')),
+      search,
+      bankSection,
+      noMatch,
       h('a', { class: 'button primary', href: href({ name: 'new' }) }, '+ New exercise'),
     );
   }
@@ -78,6 +106,7 @@ export function allExercisesList(data: AppData): HTMLElement {
     { class: 'stack' },
     search,
     list,
+    bankSection,
     noMatch,
     h('a', { class: 'button primary', href: href({ name: 'new' }) }, '+ New exercise'),
   );

@@ -1,5 +1,5 @@
 import { lineChart, type ChartPoint } from '../chart';
-import { DuplicateExerciseError, deleteExercise, deleteSession, renameExercise, setExerciseDays } from '../db';
+import { DuplicateExerciseError, deleteExercise, deleteSession, renameExercise, setDayExercises, setExerciseDays } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { displaySets, fmtNum, formatDate, formatSets, relativeDay, todayISO } from '../format';
 import { go, href, rerender, type Route } from '../router';
@@ -235,47 +235,82 @@ function daysCard(exercise: Exercise, days: SplitDay[]): HTMLElement | null {
   );
 }
 
-function manageCard(exercise: Exercise, sessionCount: number, back: Route): HTMLElement {
+/**
+ * Rename / remove / delete. Opened from a day, "Remove from <day>" comes
+ * first: it keeps the exercise and its history so it can be added back.
+ * Deleting erases it everywhere, so that's spelt out.
+ */
+function manageCard(exercise: Exercise, sessionCount: number, back: Route, day: SplitDay | undefined): HTMLElement {
+  const inDay = day?.exerciseIds.includes(exercise.id) ? day : undefined;
+  const sessions = `${sessionCount} logged session${sessionCount === 1 ? '' : 's'}`;
   return h(
     'section',
-    { class: 'manage row-gap' },
-    h(
-      'button',
-      {
-        class: 'secondary',
-        type: 'button',
-        onClick: async () => {
-          const name = prompt('Rename exercise', exercise.name);
-          if (name === null || name.trim() === exercise.name) return;
-          try {
-            await renameExercise(exercise.id, name);
-            toast('Renamed');
-            rerender(true);
-          } catch (error) {
-            toast(error instanceof DuplicateExerciseError ? error.message : `Couldn’t rename: ${errorMessage(error)}`);
-          }
+    { class: 'manage stack' },
+    inDay &&
+      h(
+        'button',
+        {
+          class: 'secondary',
+          type: 'button',
+          onClick: async () => {
+            try {
+              await setDayExercises(inDay.id, inDay.exerciseIds.filter((id) => id !== exercise.id));
+              toast(`Removed from ${inDay.name}. History kept.`);
+              go({ name: 'day', dayId: inDay.id });
+            } catch (error) {
+              toast(`Couldn’t remove: ${errorMessage(error)}`);
+            }
+          },
         },
-      },
-      'Rename',
+        `Remove from ${inDay.name}`,
+      ),
+    h(
+      'div',
+      { class: 'row-gap' },
+      h(
+        'button',
+        {
+          class: 'secondary',
+          type: 'button',
+          onClick: async () => {
+            const name = prompt('Rename exercise', exercise.name);
+            if (name === null || name.trim() === exercise.name) return;
+            try {
+              await renameExercise(exercise.id, name);
+              toast('Renamed');
+              rerender(true);
+            } catch (error) {
+              toast(error instanceof DuplicateExerciseError ? error.message : `Couldn’t rename: ${errorMessage(error)}`);
+            }
+          },
+        },
+        'Rename',
+      ),
+      h(
+        'button',
+        {
+          class: 'secondary danger',
+          type: 'button',
+          onClick: async () => {
+            const what = sessionCount ? `, including its ${sessions},` : '';
+            const keep = inDay ? `\n\nTo only take it out of ${inDay.name}, use “Remove from ${inDay.name}” instead.` : '';
+            if (!confirm(`Delete “${exercise.name}” from every day${what} for good? This can’t be undone.${keep}`)) return;
+            try {
+              await deleteExercise(exercise.id);
+              toast(`Deleted ${exercise.name}`);
+              go(back);
+            } catch (error) {
+              toast(`Couldn’t delete: ${errorMessage(error)}`);
+            }
+          },
+        },
+        'Delete everywhere',
+      ),
     ),
     h(
-      'button',
-      {
-        class: 'secondary danger',
-        type: 'button',
-        onClick: async () => {
-          const what = sessionCount ? ` and its ${sessionCount} logged session${sessionCount === 1 ? '' : 's'}` : '';
-          if (!confirm(`Delete “${exercise.name}”${what}? This can’t be undone.`)) return;
-          try {
-            await deleteExercise(exercise.id);
-            toast(`Deleted ${exercise.name}`);
-            go(back);
-          } catch (error) {
-            toast(`Couldn’t delete: ${errorMessage(error)}`);
-          }
-        },
-      },
-      'Delete exercise',
+      'p',
+      { class: 'muted small' },
+      sessionCount ? `Deleting everywhere also erases its ${sessions}.` : 'Deleting everywhere removes it from every day.',
     ),
   );
 }
@@ -310,7 +345,7 @@ export async function exerciseView(id: string, dayId?: string): Promise<View> {
     progressCard(sessions, settings.unit),
     historyCard(sessions, settings.unit, form),
     daysCard(exercise, days),
-    manageCard(exercise, sessions.length, back),
+    manageCard(exercise, sessions.length, back, day),
   );
   return { title: exercise.name, back, body };
 }

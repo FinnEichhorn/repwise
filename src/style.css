@@ -1020,14 +1020,68 @@ a.edit-main {
   color: var(--accent);
 }
 
-.pick-list {
-  max-height: 50vh;
+/* Picker results: your exercises, then the bank by muscle group. Scrolls on its own. */
+.pick-results {
+  max-height: 55vh;
   overflow-y: auto;
-  border-top: 1px solid var(--ink);
+  overscroll-behavior: contain;
+  border-bottom: 1px solid var(--ink);
 }
 
-.pick-list li {
-  border-bottom: 1px solid var(--rule);
+.pick-heading {
+  margin: 0;
+  padding: 14px 2px 6px;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pick-results .pick-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+
+.pick-empty {
+  padding: 16px 2px;
+}
+
+.pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick-tag {
+  flex: none;
+  font-family: var(--sans);
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* A bank exercise in the All list: a button laid out like the exercise links. */
+.bank-link {
+  width: 100%;
+  min-height: 0;
+  border: none;
+  background: transparent;
+  padding: 16px 2px;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.bank-link .exercise-name {
+  font-weight: 400;
+}
+
+.pick-list li + li {
+  border-top: 1px solid var(--rule);
 }
 
 .pick-row {

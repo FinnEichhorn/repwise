@@ -296,6 +296,43 @@ export function addExercisesToDay(dayId: string, exerciseIds: readonly string[])
   });
 }
 
+/**
+ * Appends exercises to a day by name, in the order given: a name the user
+ * already has reuses that exercise (and its history), any other name creates
+ * one. All in one transaction, so a failure adds nothing. Resolves with the
+ * exercises, in the same order, without repeats.
+ */
+export async function addExercisesToDayByName(dayId: string, names: readonly string[]): Promise<Exercise[]> {
+  names.forEach(checkName);
+  const unique = new Map<string, string>();
+  for (const name of names) if (!unique.has(nameKey(name))) unique.set(nameKey(name), cleanName(name));
+  const createdAt = new Date().toISOString();
+
+  return withTx(['exercises', 'days'], 'readwrite', (tx) => {
+    const store = tx.objectStore('exercises');
+    const resolved: Exercise[] = [];
+    let pending = unique.size;
+    if (!pending) return () => resolved;
+    [...unique].forEach(([key, name], i) => {
+      const request = store.index('nameKey').get(key) as IDBRequest<Exercise | undefined>;
+      request.onsuccess = () => {
+        let exercise = request.result;
+        if (!exercise) {
+          exercise = { id: newId(), name, nameKey: key, createdAt };
+          store.add(exercise);
+        }
+        resolved[i] = exercise;
+        if (--pending > 0) return;
+        updateRecord<SplitDay>(tx.objectStore('days'), dayId, (d) => ({
+          ...d,
+          exerciseIds: resolved.reduce((ids, e) => withMembership(ids, e.id, true), d.exerciseIds),
+        }));
+      };
+    });
+    return () => resolved;
+  });
+}
+
 /** Puts an exercise in exactly these days: new days get it at the end, others lose it. */
 export function setExerciseDays(exerciseId: string, dayIds: readonly string[]): Promise<void> {
   const wanted = new Set(dayIds);

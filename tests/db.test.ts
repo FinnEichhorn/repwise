@@ -9,6 +9,7 @@ import {
   addDay,
   addExercise,
   addExercisesToDay,
+  addExercisesToDayByName,
   closeDb,
   deleteDay,
   deleteExercise,
@@ -192,6 +193,42 @@ describe('split days', () => {
     const dips = await addExercise('Dips');
     await addExercisesToDay(day.id, [dips.id, curl.id]);
     expect((await getDay(day.id))?.exerciseIds).toEqual([curl.id, dips.id]);
+  });
+
+  it('adds by name: reuses existing exercises, creates new ones, keeps the order given', async () => {
+    const day = await addDay('Push');
+    const bench = await addExercise('Bench press');
+    await saveSession(sessionFor(bench.id, 's1'));
+    const added = await addExercisesToDayByName(day.id, ['Dip', 'bench  PRESS', 'Lateral raise', 'dip']);
+    expect(added.map((e) => e.name)).toEqual(['Dip', 'Bench press', 'Lateral raise']);
+    expect(added[1]?.id).toBe(bench.id);
+    expect((await getDay(day.id))?.exerciseIds).toEqual(added.map((e) => e.id));
+    expect((await listExercises()).map((e) => e.name).sort()).toEqual(['Bench press', 'Dip', 'Lateral raise']);
+    expect(await listSessions(bench.id)).toHaveLength(1);
+  });
+
+  it('adds by name after what the day already has, skipping ones already in it', async () => {
+    const day = await addDay('Pull');
+    const row = await addExercise('Row', [day.id]);
+    const added = await addExercisesToDayByName(day.id, ['Pull-up', 'Row']);
+    expect((await getDay(day.id))?.exerciseIds).toEqual([row.id, added[0]?.id]);
+  });
+
+  it('removing from a day and adding back by name keeps the same exercise and history', async () => {
+    const day = await addDay('Legs');
+    const squat = await addExercise('Squat', [day.id]);
+    await saveSession({ ...sessionFor(squat.id, 's1'), dayId: day.id });
+    await setDayExercises(day.id, []);
+    await addExercisesToDayByName(day.id, ['squat']);
+    expect((await getDay(day.id))?.exerciseIds).toEqual([squat.id]);
+    expect(await listSessions(squat.id)).toHaveLength(1);
+  });
+
+  it('adds nothing by name when any name is invalid', async () => {
+    const day = await addDay('Arms');
+    await expect(addExercisesToDayByName(day.id, ['Curl', '   '])).rejects.toBeInstanceOf(InvalidInputError);
+    expect(await listExercises()).toEqual([]);
+    expect(await addExercisesToDayByName(day.id, [])).toEqual([]);
   });
 
   it('removes a deleted exercise from every day', async () => {
