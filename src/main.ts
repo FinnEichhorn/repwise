@@ -50,6 +50,9 @@ function shell(view: View, route: Route): HTMLElement[] {
     view.back ? h('a', { class: 'icon-button', href: href(view.back), 'aria-label': 'Back' }, backIcon()) : null,
     title,
     isHome ? h('a', { class: 'icon-button', href: href({ name: 'settings' }), 'aria-label': 'Settings' }, settingsIcon()) : null,
+    view.action
+      ? h('a', { class: 'button primary appbar-action', href: href(view.action.route), 'aria-label': view.action.name }, view.action.label)
+      : null,
   );
   return [header, h('main', { id: 'main' }, view.body)];
 }

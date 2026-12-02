@@ -10,7 +10,7 @@ import {
 import { MUSCLE_GROUPS, searchBank } from '../catalog';
 import { errorMessage, h, toast } from '../dom';
 import { nameKey } from '../names';
-import { go, href, rerender } from '../router';
+import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { MAX_DAY_NAME_LENGTH, exercisesInDay, moveItem } from '../split';
 import type { Exercise, SplitDay } from '../types';
@@ -311,6 +311,8 @@ export async function splitDayView(dayId: string): Promise<View> {
       )
     : h('p', { class: 'muted' }, 'No exercises in this day yet.');
 
+  const dayRoute: Route = { name: 'day', dayId: day.id };
+
   const body = h(
     'div',
     { class: 'stack' },
@@ -322,7 +324,8 @@ export async function splitDayView(dayId: string): Promise<View> {
       inDay.length > 0 && h('p', { class: 'muted small' }, '✕ only takes it out of this day. It keeps its history, and you can add it back below any time.'),
     ),
     h('section', { class: 'card stack' }, h('h2', null, 'Add exercises'), exercisePicker(day, exercises)),
-    h('a', { class: 'button primary', href: href({ name: 'day', dayId: day.id }) }, `Done: go to ${day.name}`),
+    // Also down here, where you are after adding exercises.
+    h('a', { class: 'button primary', href: href(dayRoute) }, `Done: go to ${day.name}`),
     h(
       'section',
       { class: 'manage row-gap' },
@@ -359,5 +362,7 @@ export async function splitDayView(dayId: string): Promise<View> {
       ),
     ),
   );
-  return { title: day.name, back: { name: 'split' }, body };
+  // In the header, which stays put, so finishing never needs scrolling past the picker.
+  const action = { label: 'Done', name: `Done: go to ${day.name}`, route: dayRoute };
+  return { title: day.name, back: { name: 'split' }, action, body };
 }

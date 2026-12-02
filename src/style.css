@@ -92,6 +92,12 @@ h2 {
   margin-right: -10px;
 }
 
+.appbar .appbar-action {
+  flex: none;
+  min-height: 40px;
+  padding: 0 18px;
+}
+
 .brand {
   display: flex;
   align-items: center;
