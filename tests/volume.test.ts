@@ -91,9 +91,9 @@ describe('volumeByGroup', () => {
 });
 
 describe('volumeRange', () => {
-  it('runs this week from Monday to today', () => {
-    expect(volumeRange('week', '2026-12-02')).toEqual({ from: '2026-11-30', to: '2026-12-02', weeks: 1 });
-    expect(volumeRange('week', '2026-11-30')).toEqual({ from: '2026-11-30', to: '2026-11-30', weeks: 1 });
+  it('runs this week from Monday to Sunday, whatever day it is', () => {
+    expect(volumeRange('week', '2026-12-02')).toEqual({ from: '2026-11-30', to: '2026-12-06', weeks: 1 });
+    expect(volumeRange('week', '2026-11-30')).toEqual({ from: '2026-11-30', to: '2026-12-06', weeks: 1 });
     expect(volumeRange('week', '2026-12-06')).toEqual({ from: '2026-11-30', to: '2026-12-06', weeks: 1 });
   });
 

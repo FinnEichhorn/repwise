@@ -91,10 +91,10 @@ export async function volumeView(): Promise<View> {
     const goal = setGoal({ weeks }, weekly);
     const tracked = goal > 0;
     const met = tracked && v.sets >= goal;
+    // Over 4 or 12 weeks, the weekly average: an average, so it can be a fraction.
+    const avg = Math.round((v.sets / weeks) * 10) / 10;
     const perWeek =
-      weeks > 1 && v.sets
-        ? h('span', { class: 'muted small' }, `${plural(Math.round((v.sets / weeks) * 10) / 10, 'set')} a week`)
-        : null;
+      weeks > 1 && v.sets ? h('span', { class: 'muted small' }, `Avg: ${fmtNum(avg)} ${avg === 1 ? 'set' : 'sets'} a week`) : null;
     const unnamed =
       other
         ? h(

@@ -43,11 +43,11 @@ export interface VolumeRange {
   weeks: number;
 }
 
-/** This week runs from Monday to today; the others are the last 28 or 84 days, today included. */
+/** This week is the whole week, Monday to Sunday; the others are the last 28 or 84 days, today included. */
 export function volumeRange(frame: VolumeFrame, today: string): VolumeRange {
   switch (frame) {
     case 'week':
-      return { from: mondayOf(today), to: today, weeks: 1 };
+      return { from: mondayOf(today), to: addDays(mondayOf(today), 6), weeks: 1 };
     case '4w':
       return { from: addDays(today, -27), to: today, weeks: 4 };
     case '12w':
