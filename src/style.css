@@ -1387,3 +1387,17 @@ a.edit-main {
 .volume-row.is-met .volume-bar span {
   background: var(--series);
 }
+
+/* Editing a muscle group's weekly set goal on the volume screen. */
+.goal-stepper {
+  grid-template-columns: var(--tap) 6.5em var(--tap);
+}
+
+.goal-value {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-stepper .step:disabled {
+  opacity: 0.3;
+}

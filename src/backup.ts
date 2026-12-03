@@ -3,6 +3,7 @@ import { isISODate } from './format';
 import { APP_ID, APP_NAME, LEGACY_APP_IDS } from './brand';
 import { cleanName, nameKey, validateName } from './names';
 import { validateDayName } from './split';
+import { isWeeklySetGoal } from './volume';
 import {
   DEFAULT_SETTINGS,
   type CardioEntry,
@@ -78,6 +79,10 @@ function parseSettings(value: unknown): Settings {
   const settings: Settings = { unit, step };
   if (typeof value.lastBackupAt === 'string') settings.lastBackupAt = value.lastBackupAt;
   if (value.skipSplitSetup === true) settings.skipSplitSetup = true;
+  if (isRecord(value.setGoals)) {
+    const goals = Object.entries(value.setGoals).filter(([group, goal]) => isStrengthGroup(group) && isWeeklySetGoal(goal));
+    if (goals.length) settings.setGoals = Object.fromEntries(goals);
+  }
   return settings;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STRENGTH_GROUPS } from '../src/catalog';
 import { nameKey } from '../src/names';
 import type { Exercise, Session, SetEntry } from '../src/types';
-import { goalProgress, setGoal, volumeByGroup, volumeRange } from '../src/volume';
+import { goalProgress, isWeeklySetGoal, setGoal, volumeByGroup, volumeRange, weeklyGoal } from '../src/volume';
 
 const ex = (id: string, name: string, extra: Partial<Exercise> = {}): Exercise => ({
   id,
@@ -108,6 +108,21 @@ describe('set goal', () => {
     expect(setGoal(volumeRange('week', '2026-12-02'))).toBe(15);
     expect(setGoal(volumeRange('4w', '2026-12-02'))).toBe(60);
     expect(setGoal(volumeRange('12w', '2026-12-02'))).toBe(180);
+  });
+
+  it('uses each muscle group’s own weekly goal, or 15 when it has none', () => {
+    const goals = { Chest: 12, Calves: 0 };
+    expect(weeklyGoal('Chest', goals)).toBe(12);
+    expect(weeklyGoal('Calves', goals)).toBe(0);
+    expect(weeklyGoal('Back', goals)).toBe(15);
+    expect(weeklyGoal('Back', undefined)).toBe(15);
+    expect(setGoal(volumeRange('4w', '2026-12-02'), 12)).toBe(48);
+    expect(setGoal(volumeRange('12w', '2026-12-02'), 0)).toBe(0);
+  });
+
+  it('accepts whole numbers from 0 to 40 as a weekly goal', () => {
+    for (const ok of [0, 1, 15, 40]) expect(isWeeklySetGoal(ok)).toBe(true);
+    for (const bad of [-1, 41, 2.5, NaN, '10', null]) expect(isWeeklySetGoal(bad)).toBe(false);
   });
 
   it('fills the bar toward the goal and stops at full', () => {

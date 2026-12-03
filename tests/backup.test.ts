@@ -39,6 +39,15 @@ describe('parseBackup', () => {
     expect(parse(data).settings).toEqual({ unit: 'kg', step: 2.5 });
   });
 
+  it('keeps valid weekly set goals and drops the rest', () => {
+    const goals = { Chest: 12, Calves: 0, Back: 41, Quads: 2.5, Cardio: 10, Wings: 5 };
+    const data = { ...valid(), settings: { unit: 'kg', step: 2.5, setGoals: goals } };
+    expect(parse(data).settings.setGoals).toEqual({ Chest: 12, Calves: 0 });
+    expect(parse(valid()).settings.setGoals).toBeUndefined();
+    const junk = { ...valid(), settings: { unit: 'kg', step: 2.5, setGoals: { Chest: 'lots' } } };
+    expect(parse(junk).settings.setGoals).toBeUndefined();
+  });
+
   it.each([
     ['not JSON', null],
     ['another app', { ...valid(), app: 'other' }],

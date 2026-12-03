@@ -96,6 +96,8 @@ export interface Settings {
   lastBackupAt?: string;
   /** The user chose to use the app without a split; the opening screen lists all exercises. */
   skipSplitSetup?: boolean;
+  /** Weekly working-set goal per muscle group; groups not listed use the default. 0 means no goal. */
+  setGoals?: Partial<Record<MuscleGroup, number>>;
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

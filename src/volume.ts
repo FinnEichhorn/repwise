@@ -6,12 +6,25 @@ import type { Exercise, Session } from './types';
 // Training volume: working sets and reps per muscle group over a time frame.
 // Pure: no storage or DOM.
 
-/** Working sets per muscle group to aim for each week. */
-export const WEEKLY_SET_GOAL = 15;
+/** Working sets per muscle group to aim for each week, until the user picks their own. */
+export const DEFAULT_WEEKLY_SET_GOAL = 15;
+
+/** The most weekly sets a goal can be set to. */
+export const MAX_WEEKLY_SET_GOAL = 40;
+
+/** A weekly goal is a whole number from 0 (no goal) to the maximum. */
+export function isWeeklySetGoal(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_WEEKLY_SET_GOAL;
+}
+
+/** The weekly set goal for a muscle group: the user's own, or the default. */
+export function weeklyGoal(group: MuscleGroup, goals: Partial<Record<MuscleGroup, number>> | undefined): number {
+  return goals?.[group] ?? DEFAULT_WEEKLY_SET_GOAL;
+}
 
 /** The set goal for a range: the weekly goal times its weeks. */
-export function setGoal(range: Pick<VolumeRange, 'weeks'>): number {
-  return WEEKLY_SET_GOAL * range.weeks;
+export function setGoal(range: Pick<VolumeRange, 'weeks'>, weekly: number = DEFAULT_WEEKLY_SET_GOAL): number {
+  return weekly * range.weeks;
 }
 
 /** How far `sets` are toward `goal`, from 0 to 1 (going past the goal stays at 1). */
