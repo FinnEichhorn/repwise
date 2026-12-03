@@ -160,12 +160,38 @@ export function nextPhrase(): string {
 
 const barKey = (exerciseId: string) => `${APP_ID}:bar:${exerciseId}`;
 
-/** The bar last chosen for an exercise in `unit`, if it is one of `bars`. */
-export function loadBar(exerciseId: string, unit: Unit, bars: readonly number[]): number | null {
-  const saved = readJSON<{ unit: Unit; bar: number }>(barKey(exerciseId));
-  return saved?.unit === unit && bars.includes(saved.bar) ? saved.bar : null;
+/**
+ * What the plates sit on: one of the listed bars, or a custom starting
+ * resistance (a leg press sled, say). `custom` is the last custom number,
+ * kept while a listed bar is chosen so it is there when Custom is picked again.
+ */
+export interface BarChoice {
+  bar: number;
+  isCustom: boolean;
+  custom: number | null;
 }
 
-export function saveBar(exerciseId: string, unit: Unit, bar: number): void {
-  writeJSON(barKey(exerciseId), { unit, bar });
+interface SavedBar {
+  unit: Unit;
+  bar: number;
+  isCustom?: boolean;
+  custom?: number;
+}
+
+const isWeight = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+
+/** The bar last chosen for an exercise in `unit`. A listed bar must be one of `bars`. */
+export function loadBar(exerciseId: string, unit: Unit, bars: readonly number[]): BarChoice | null {
+  const saved = readJSON<SavedBar>(barKey(exerciseId));
+  if (saved?.unit !== unit) return null;
+  const custom = isWeight(saved.custom) ? saved.custom : null;
+  if (saved.isCustom) return { bar: custom ?? 0, isCustom: true, custom };
+  return bars.includes(saved.bar) ? { bar: saved.bar, isCustom: false, custom } : null;
+}
+
+export function saveBar(exerciseId: string, unit: Unit, choice: BarChoice): void {
+  const saved: SavedBar = { unit, bar: choice.bar };
+  if (choice.isCustom) saved.isCustom = true;
+  if (choice.custom !== null) saved.custom = choice.custom;
+  writeJSON(barKey(exerciseId), saved);
 }

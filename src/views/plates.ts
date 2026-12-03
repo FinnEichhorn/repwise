@@ -1,7 +1,7 @@
 import { h } from '../dom';
-import { fmtNum } from '../format';
+import { fmtNum, parseNumber } from '../format';
 import { BARS, DEFAULT_BAR, MAX_PLATES_PER_SIDE, PLATES, totalFor } from '../plates';
-import { loadBar, saveBar } from '../storage';
+import { loadBar, saveBar, type BarChoice } from '../storage';
 import type { Unit } from '../types';
 
 export interface PlatePanel {
@@ -15,34 +15,60 @@ export interface PlatePanel {
  * see the total. `use` puts that total into the target set.
  */
 export function platePanel(exerciseId: string, unit: Unit, use: (weight: number) => void): PlatePanel {
-  let bar = loadBar(exerciseId, unit, BARS[unit]) ?? DEFAULT_BAR[unit];
+  let choice: BarChoice = loadBar(exerciseId, unit, BARS[unit]) ?? { bar: DEFAULT_BAR[unit], isCustom: false, custom: null };
+  let bar = choice.bar;
   let target = 1;
   /** Plates tapped onto one side, heaviest first. */
   let loaded: number[] = [];
 
+  function choose(next: BarChoice): void {
+    choice = next;
+    bar = next.bar;
+    saveBar(exerciseId, unit, next);
+    for (const btn of bars.querySelectorAll('button')) {
+      const isCustomButton = btn.dataset.bar === 'custom';
+      btn.setAttribute('aria-checked', String(isCustomButton ? next.isCustom : !next.isCustom && Number(btn.dataset.bar) === next.bar));
+    }
+    customField.hidden = !next.isCustom;
+    draw();
+  }
+
   const barLabel = (b: number) => (b ? `${fmtNum(b)} ${unit} bar` : 'No bar');
+  const segment = (key: string, label: string, checked: boolean, onClick: () => void) =>
+    h('button', { type: 'button', role: 'radio', 'aria-checked': String(checked), 'data-bar': key, onClick }, label);
   const bars = h(
     'div',
     { class: 'segmented', role: 'radiogroup', 'aria-label': 'Bar' },
     ...BARS[unit].map((b) =>
-      h(
-        'button',
-        {
-          type: 'button',
-          role: 'radio',
-          'aria-checked': String(b === bar),
-          'data-bar': b,
-          onClick: () => {
-            bar = b;
-            saveBar(exerciseId, unit, b);
-            for (const btn of bars.querySelectorAll('button')) btn.setAttribute('aria-checked', String(Number(btn.dataset.bar) === b));
-            draw();
-          },
-        },
-        barLabel(b),
-      ),
+      segment(String(b), barLabel(b), !choice.isCustom && b === bar, () => choose({ ...choice, bar: b, isCustom: false })),
     ),
+    segment('custom', 'Custom', choice.isCustom, () => {
+      choose({ ...choice, bar: choice.custom ?? 0, isCustom: true });
+      customInput.focus();
+    }),
   );
+
+  // ---- Custom starting resistance, e.g. a leg press sled ----
+  const customId = `plates-custom-${exerciseId}`;
+  const customInput = h('input', {
+    type: 'text',
+    id: customId,
+    inputmode: 'decimal',
+    autocomplete: 'off',
+    placeholder: unit,
+    value: choice.custom !== null ? fmtNum(choice.custom) : '',
+  });
+  customInput.addEventListener('input', () => {
+    const n = parseNumber(customInput.value);
+    choose({ bar: n ?? 0, isCustom: true, custom: n });
+  });
+  const customField = h(
+    'div',
+    { class: 'plates-custom' },
+    h('label', { for: customId }, `Starting resistance (${unit})`),
+    customInput,
+  );
+  customField.hidden = !choice.isCustom;
 
   // ---- Tap plates, get the total ----
   const plateButtons = PLATES[unit].map((plate) =>
@@ -98,7 +124,8 @@ export function platePanel(exerciseId: string, unit: Unit, use: (weight: number)
         : [h('span', { class: 'muted small' }, 'Tap the plates on one side of the bar.')]),
     );
     const sum = totalFor(loaded, bar);
-    total.textContent = loaded.length ? `Total ${fmtNum(sum)} ${unit}${bar ? ` with the ${fmtNum(bar)} ${unit} bar` : ''}` : '';
+    const base = !bar ? '' : choice.isCustom ? ` with ${fmtNum(bar)} ${unit} starting resistance` : ` with the ${fmtNum(bar)} ${unit} bar`;
+    total.textContent = loaded.length ? `Total ${fmtNum(sum)} ${unit}${base}` : '';
     clearButton.hidden = !loaded.length;
     useButton.hidden = !loaded.length;
     useButton.textContent = `Put ${fmtNum(sum)} ${unit} in set ${target}`;
@@ -118,6 +145,7 @@ export function platePanel(exerciseId: string, unit: Unit, use: (weight: number)
       'div',
       { class: 'stack' },
       bars,
+      customField,
       h(
         'div',
         { class: 'plate-builder' },

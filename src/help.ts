@@ -46,7 +46,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     points: [
       'Under the sets of a strength exercise, open Plates per side.',
       'Tap the plates you’ve put on one side, like a 45 and a 35, to see the total. Tap a plate again in the loaded row to take it off. Put in set fills the total into the first set you haven’t ticked.',
-      'Choose a bar or No bar for plate-loaded machines, where only the plates count. Each exercise remembers its choice.',
+      'Choose a bar, No bar for plate-loaded machines where only the plates count, or Custom to type in a machine’s starting resistance, like a 135 lb leg press sled. Each exercise remembers its choice.',
     ],
   },
   {

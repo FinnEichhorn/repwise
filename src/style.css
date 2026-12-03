@@ -1521,6 +1521,16 @@ details[open] > summary::after {
   justify-content: center;
 }
 
+/* Custom starting resistance, under the bar choice. */
+.plates-custom {
+  display: grid;
+  gap: 6px;
+}
+
+.plates-custom[hidden] {
+  display: none;
+}
+
 /* Tap-to-load plates: one button per plate, and the plates loaded so far. */
 .plate-builder {
   display: grid;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { convertWeightText } from '../src/format';
-import { loadDraft, saveDraft, type Draft } from '../src/storage';
+import { loadBar, loadDraft, saveBar, saveDraft, type Draft } from '../src/storage';
 
 // A stand-in for the browser's localStorage, fresh for each test.
 beforeEach(() => {
@@ -76,5 +76,41 @@ describe('unsaved sets after switching units', () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-03T19:00:00Z'));
     expect(loadDraft('e1', 'kg', 'strength')).toBeNull();
     vi.restoreAllMocks();
+  });
+});
+
+describe('bar choice for the plate calculator', () => {
+  const bars = [45, 0];
+
+  it('remembers a listed bar per exercise and unit', () => {
+    saveBar('squat', 'lb', { bar: 0, isCustom: false, custom: null });
+    expect(loadBar('squat', 'lb', bars)).toEqual({ bar: 0, isCustom: false, custom: null });
+    expect(loadBar('squat', 'kg', [20, 0])).toBeNull();
+    expect(loadBar('bench', 'lb', bars)).toBeNull();
+  });
+
+  it('remembers a custom starting resistance that is not a listed bar', () => {
+    saveBar('leg-press', 'lb', { bar: 135, isCustom: true, custom: 135 });
+    expect(loadBar('leg-press', 'lb', bars)).toEqual({ bar: 135, isCustom: true, custom: 135 });
+  });
+
+  it('keeps the custom number after switching back to a listed bar', () => {
+    saveBar('leg-press', 'lb', { bar: 45, isCustom: false, custom: 135 });
+    expect(loadBar('leg-press', 'lb', bars)).toEqual({ bar: 45, isCustom: false, custom: 135 });
+  });
+
+  it('treats Custom with no number yet as 0', () => {
+    saveBar('leg-press', 'lb', { bar: 0, isCustom: true, custom: null });
+    expect(loadBar('leg-press', 'lb', bars)).toEqual({ bar: 0, isCustom: true, custom: null });
+  });
+
+  it('ignores a broken custom number', () => {
+    localStorage.setItem('repwise:bar:leg-press', JSON.stringify({ unit: 'lb', bar: -5, isCustom: true, custom: -5 }));
+    expect(loadBar('leg-press', 'lb', bars)).toEqual({ bar: 0, isCustom: true, custom: null });
+  });
+
+  it('still reads a choice saved before Custom existed', () => {
+    localStorage.setItem('repwise:bar:squat', JSON.stringify({ unit: 'lb', bar: 45 }));
+    expect(loadBar('squat', 'lb', bars)).toEqual({ bar: 45, isCustom: false, custom: null });
   });
 });
