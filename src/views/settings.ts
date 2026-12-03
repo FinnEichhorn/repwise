@@ -175,6 +175,7 @@ export async function settingsView(): Promise<View> {
     ),
     h('section', { class: 'card stack' }, h('h2', null, 'Storage'), h('p', { class: 'muted' }, storageText)),
     h('a', { class: 'text-link center', href: href({ name: 'help' }) }, `How ${APP_NAME} works`),
+    h('a', { class: 'text-link center', href: href({ name: 'privacy' }) }, 'Privacy'),
     h('p', { class: 'muted center' }, `${APP_NAME} ${__APP_VERSION__}`),
   );
 

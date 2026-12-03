@@ -11,6 +11,7 @@ describe('router', () => {
     ['#/volume', { name: 'volume' }],
     ['#/weight', { name: 'weight' }],
     ['#/help', { name: 'help' }],
+    ['#/privacy', { name: 'privacy' }],
     ['#/day/d1', { name: 'day', dayId: 'd1' }],
     ['#/day/d1/exercise/e1', { name: 'exercise', id: 'e1', dayId: 'd1' }],
     ['#/exercise/abc-123', { name: 'exercise', id: 'abc-123' }],
@@ -39,6 +40,7 @@ describe('router', () => {
     { name: 'volume' },
     { name: 'weight' },
     { name: 'help' },
+    { name: 'privacy' },
   ])('round-trips %j through href', (route) => {
     expect(parseRoute(href(route))).toEqual(route);
   });

@@ -1,5 +1,6 @@
 import { h } from '../dom';
 import { HELP_INTRO, HELP_TOPICS, type HelpTopic } from '../help';
+import { href } from '../router';
 import type { View } from './view';
 
 function topic({ title, intro, points }: HelpTopic): HTMLElement {
@@ -17,6 +18,12 @@ export async function helpView(): Promise<View> {
   return {
     title: 'Help',
     back: { name: 'home' },
-    body: h('div', { class: 'stack' }, h('p', { class: 'muted' }, HELP_INTRO), h('div', { class: 'help-list' }, ...HELP_TOPICS.map(topic))),
+    body: h(
+      'div',
+      { class: 'stack' },
+      h('p', { class: 'muted' }, HELP_INTRO),
+      h('div', { class: 'help-list' }, ...HELP_TOPICS.map(topic)),
+      h('a', { class: 'text-link center', href: href({ name: 'privacy' }) }, 'Privacy'),
+    ),
   };
 }
