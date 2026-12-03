@@ -6,6 +6,19 @@ import type { Exercise, Session } from './types';
 // Training volume: working sets and reps per muscle group over a time frame.
 // Pure: no storage or DOM.
 
+/** Working sets per muscle group to aim for each week. */
+export const WEEKLY_SET_GOAL = 15;
+
+/** The set goal for a range: the weekly goal times its weeks. */
+export function setGoal(range: Pick<VolumeRange, 'weeks'>): number {
+  return WEEKLY_SET_GOAL * range.weeks;
+}
+
+/** How far `sets` are toward `goal`, from 0 to 1 (going past the goal stays at 1). */
+export function goalProgress(sets: number, goal: number): number {
+  return goal > 0 ? Math.min(1, sets / goal) : 0;
+}
+
 /** The time frames the volume screen offers. */
 export type VolumeFrame = 'week' | '4w' | '12w';
 

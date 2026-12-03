@@ -1380,5 +1380,10 @@ a.edit-main {
 .volume-bar span {
   display: block;
   height: 100%;
+  background: var(--axis);
+}
+
+/* Goal reached: the bar turns the accent red. */
+.volume-row.is-met .volume-bar span {
   background: var(--series);
 }

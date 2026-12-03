@@ -1,6 +1,6 @@
 import { h } from '../dom';
 import { formatDate, fmtNum, todayISO } from '../format';
-import { volumeByGroup, volumeRange, type GroupVolume, type VolumeFrame } from '../volume';
+import { WEEKLY_SET_GOAL, goalProgress, setGoal, volumeByGroup, volumeRange, type GroupVolume, type VolumeFrame } from '../volume';
 import { loadAll } from './parts';
 import type { View } from './view';
 
@@ -23,13 +23,15 @@ export async function volumeView(): Promise<View> {
 
   const results = h('div', { class: 'stack' });
 
-  function row(v: GroupVolume, most: number, weeks: number): HTMLElement {
+  function row(v: GroupVolume, goal: number, weeks: number): HTMLElement {
+    const other = v.group === 'Other';
+    const met = !other && v.sets >= goal;
     const perWeek =
       weeks > 1 && v.sets
         ? h('span', { class: 'muted small' }, `${plural(Math.round((v.sets / weeks) * 10) / 10, 'set')} a week`)
         : null;
     const unnamed =
-      v.group === 'Other'
+      other
         ? h(
             'p',
             { class: 'muted small' },
@@ -38,27 +40,33 @@ export async function volumeView(): Promise<View> {
         : null;
     return h(
       'li',
-      { class: `volume-row${v.sets ? '' : ' is-empty'}` },
+      { class: `volume-row${v.sets ? '' : ' is-empty'}${met ? ' is-met' : ''}` },
       h(
         'div',
         { class: 'row-between' },
         h('span', { class: 'volume-group' }, v.group),
-        h('span', { class: 'volume-figures' }, v.sets ? `${plural(v.sets, 'set')} · ${plural(v.reps, 'rep')}` : '—'),
+        h(
+          'span',
+          { class: 'volume-figures' },
+          other ? `${plural(v.sets, 'set')} · ${plural(v.reps, 'rep')}` : `${fmtNum(v.sets)}/${plural(goal, 'set')} · ${plural(v.reps, 'rep')}`,
+        ),
       ),
-      h(
-        'div',
-        { class: 'volume-bar', 'aria-hidden': 'true' },
-        h('span', { style: `width: ${most ? (v.sets / most) * 100 : 0}%` }),
-      ),
+      !other &&
+        h(
+          'div',
+          { class: 'volume-bar', 'aria-hidden': 'true' },
+          h('span', { style: `width: ${goalProgress(v.sets, goal) * 100}%` }),
+        ),
       perWeek,
       unnamed,
     );
   }
 
   function draw(): void {
-    const { from, to, weeks } = volumeRange(chosen, today);
+    const range = volumeRange(chosen, today);
+    const { from, to, weeks } = range;
+    const goal = setGoal(range);
     const groups = volumeByGroup(sessions, exerciseById, from, to);
-    const most = Math.max(0, ...groups.map((g) => g.sets));
     const sets = groups.reduce((n, g) => n + g.sets, 0);
     const reps = groups.reduce((n, g) => n + g.reps, 0);
     const span = from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
@@ -68,7 +76,12 @@ export async function volumeView(): Promise<View> {
         { class: 'muted' },
         sets ? `${plural(sets, 'working set')} · ${plural(reps, 'rep')}, ${span}` : `No working sets logged, ${span}.`,
       ),
-      h('ul', { class: 'volume-list', 'aria-label': 'Sets and reps per muscle group' }, ...groups.map((g) => row(g, most, weeks))),
+      h(
+        'p',
+        { class: 'muted small' },
+        `Goal: ${WEEKLY_SET_GOAL} sets per muscle a week${weeks > 1 ? `, so ${goal} over ${weeks} weeks` : ''}. The bar fills as you get there.`,
+      ),
+      h('ul', { class: 'volume-list', 'aria-label': 'Sets and reps per muscle group' }, ...groups.map((g) => row(g, goal, weeks))),
     );
   }
 
