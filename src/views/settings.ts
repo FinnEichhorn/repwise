@@ -5,6 +5,7 @@ import { errorMessage, h, toast } from '../dom';
 import { fmtNum, formatDate, todayISO } from '../format';
 import { href, rerender } from '../router';
 import { isPersisted } from '../storage';
+import { applyTheme, type Theme } from '../theme';
 import { DEFAULT_STEP, type Settings, type Unit } from '../types';
 import type { View } from './view';
 
@@ -61,6 +62,30 @@ async function restoreBackup(file: File): Promise<void> {
 export async function settingsView(): Promise<View> {
   const [settings, persisted] = await Promise.all([getSettings(), isPersisted()]);
   const { unit, step } = settings;
+  const theme: Theme = settings.theme ?? 'auto';
+  // Also catches a theme that arrived with a restored backup.
+  applyTheme(theme);
+
+  const themeButtons = h(
+    'div',
+    { class: 'segmented', role: 'radiogroup', 'aria-labelledby': 'theme-label' },
+    ...(['auto', 'light', 'dark'] as const).map((t) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': String(t === theme),
+          onClick: () => {
+            if (t === theme) return;
+            applyTheme(t);
+            void update({ theme: t === 'auto' ? undefined : t });
+          },
+        },
+        t === 'auto' ? 'Auto' : t === 'light' ? 'Light' : 'Dark',
+      ),
+    ),
+  );
 
   const unitButtons = h(
     'div',
@@ -120,6 +145,13 @@ export async function settingsView(): Promise<View> {
       ),
       h('label', { for: 'step' }, 'Weight buttons (−/+) change by'),
       stepSelect,
+    ),
+    h(
+      'section',
+      { class: 'card stack' },
+      h('h2', { id: 'theme-label' }, 'Appearance'),
+      themeButtons,
+      h('p', { class: 'muted' }, 'Auto follows your phone’s light or dark setting.'),
     ),
     h(
       'section',

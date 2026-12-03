@@ -1,5 +1,7 @@
 /* Repwise: paper, ink and one red seal. Calm, lots of space, thin rules.
-   Mobile-first with 44px+ tap targets. One light theme by design. */
+   Mobile-first with 44px+ tap targets. Light paper by default; dark follows
+   the phone, or the choice in Settings (data-theme on <html>, see theme.ts).
+   Every colour comes from the variables below, so a theme only swaps them. */
 
 :root {
   color-scheme: light;
@@ -21,6 +23,35 @@
   line-height: 1.5;
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
+}
+
+/* Dark: the same paper and ink, inverted, with a brighter red to stay readable. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --paper: #171614;
+    --paper-2: #24221f;
+    --ink: #ece6da;
+    --muted: #a39c90; /* 6.6:1 on paper */
+    --rule: #34312c;
+    --accent: #e0564b; /* brighter seal red, 4.8:1 on paper */
+    --accent-ink: #171614;
+    --grid: #2b2925;
+    --axis: #5a554d;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #171614;
+  --paper-2: #24221f;
+  --ink: #ece6da;
+  --muted: #a39c90; /* 6.6:1 on paper */
+  --rule: #34312c;
+  --accent: #e0564b; /* brighter seal red, 4.8:1 on paper */
+  --accent-ink: #171614;
+  --grid: #2b2925;
+  --axis: #5a554d;
 }
 
 *,
@@ -134,6 +165,21 @@ h2 {
   background: var(--paper-2);
 }
 
+/* The seal at the top right of every screen but home: a way back home. */
+.home-link .seal {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+}
+
+.home-link:active {
+  background: none;
+}
+
+.home-link:active .seal {
+  opacity: 0.8;
+}
+
 .icon-knob {
   fill: var(--paper);
 }
@@ -237,7 +283,7 @@ button:disabled {
 }
 
 .primary:active:not(:disabled) {
-  background: #000000;
+  background: color-mix(in srgb, var(--ink) 85%, #000000);
 }
 
 .secondary {

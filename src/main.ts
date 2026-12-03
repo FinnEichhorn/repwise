@@ -16,6 +16,8 @@ import { newExerciseView } from './views/newExercise';
 import { settingsView } from './views/settings';
 import { helpView } from './views/help';
 import { splitDayView, splitView } from './views/split';
+import { getSettings } from './db';
+import { applyTheme } from './theme';
 import type { View } from './views/view';
 
 const app = document.getElementById('app')!;
@@ -62,6 +64,14 @@ function shell(view: View, route: Route): HTMLElement[] {
     view.action
       ? h('a', { class: 'button primary appbar-action', href: href(view.action.route), 'aria-label': view.action.name }, view.action.label)
       : null,
+    // Every other screen gets the seal, top right: one tap back home. Unsaved sets are kept.
+    isHome
+      ? null
+      : h(
+          'a',
+          { class: 'icon-button home-link', href: href({ name: 'home' }), 'aria-label': `${APP_NAME} home` },
+          h('span', { class: 'seal', 'aria-hidden': 'true' }, 'R'),
+        ),
   );
   return [header, h('main', { id: 'main' }, view.body)];
 }
@@ -156,3 +166,11 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     setUpServiceWorker().catch((error: unknown) => console.warn('Offline mode unavailable:', error));
   });
 }
+
+// index.html applied the remembered theme before the first paint; this
+// catches up if that copy is missing or stale (cleared storage, a restore).
+getSettings()
+  .then((settings) => applyTheme(settings.theme ?? 'auto'))
+  .catch(() => {
+    // The theme is cosmetic: on failure the page keeps what index.html chose.
+  });

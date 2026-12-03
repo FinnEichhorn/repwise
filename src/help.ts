@@ -29,7 +29,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'The form starts with last session’s sets filled in. Change the weight and reps with the − and + buttons, or type them. How much − and + change the weight is set in Settings.',
       'Each set shows how it compares with the same set last time, so you can see at a glance whether you went up.',
       'Tap ✓ after each set, then Save session. After saving, Next exercise takes you to the next one in the day.',
-      'Your sets are kept while you type, so locking your phone between sets never loses them.',
+      'Your sets are kept while you type until you save them, for up to 12 hours. Locking your phone, going to another screen or switching between kg and lb doesn’t lose them.',
       'Logging a past workout? Change the date at the top of the form before saving.',
     ],
   },
@@ -94,6 +94,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'Because it lives only on this phone, export a backup now and then: Settings → Export backup. Keep the file somewhere safe, like your cloud drive or email.',
       'Restore from backup in Settings replaces what’s on the phone with the backup, for example on a new phone.',
       'Kilograms or pounds: switch in Settings. Everything is converted for display; nothing you logged is changed.',
+      'Light or dark: Settings → Appearance. Auto follows your phone’s setting.',
     ],
   },
   {

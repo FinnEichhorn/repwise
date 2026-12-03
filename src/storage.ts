@@ -1,5 +1,6 @@
 import { APP_ID } from './brand';
 import { drawPhrase, markCelebrated, wasCelebrated, type Celebrated, type PhraseDeck } from './celebrate';
+import { convertWeightText } from './format';
 import type { CardioLog, ExerciseKind, Unit } from './types';
 
 // Browser-storage helpers that sit outside the database.
@@ -66,7 +67,12 @@ function readRow(row: unknown): DraftRow {
   return r.warmup === true ? { values, done: r.done === true, warmup: true } : { values, done: r.done === true };
 }
 
-/** The unsaved draft for an exercise, if it is recent and typed in `unit` for this kind of exercise. */
+/**
+ * The unsaved draft for an exercise, if it is recent and for this kind of
+ * exercise. A strength draft typed in the other unit has its weights
+ * converted, so switching kg/lb in Settings mid-workout loses nothing;
+ * cardio is always km/h and km, so its draft carries over as it is.
+ */
 export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind, cardioLog: CardioLog = 'speed'): Draft | null {
   try {
     const raw = localStorage.getItem(draftKey(exerciseId));
@@ -74,7 +80,7 @@ export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind, ca
     const draft = JSON.parse(raw) as Draft;
     if (
       !Array.isArray(draft.rows) ||
-      draft.unit !== unit ||
+      (draft.unit !== 'kg' && draft.unit !== 'lb') ||
       (draft.kind ?? 'strength') !== kind ||
       (draft.cardioLog ?? 'speed') !== cardioLog ||
       Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS
@@ -82,7 +88,13 @@ export function loadDraft(exerciseId: string, unit: Unit, kind: ExerciseKind, ca
       clearDraft(exerciseId);
       return null;
     }
-    return { ...draft, rows: draft.rows.map(readRow) };
+    const rows = draft.rows.map(readRow);
+    if (draft.unit === unit || kind === 'cardio') return { ...draft, unit, rows };
+    return {
+      ...draft,
+      unit,
+      rows: rows.map((row) => ({ ...row, values: [convertWeightText(row.values[0], draft.unit, unit), row.values[1]] })),
+    };
   } catch {
     return null;
   }

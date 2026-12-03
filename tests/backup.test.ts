@@ -39,6 +39,15 @@ describe('parseBackup', () => {
     expect(parse(data).settings).toEqual({ unit: 'kg', step: 2.5 });
   });
 
+  it('keeps a chosen light or dark theme and drops anything else', () => {
+    const withTheme = (theme: unknown) => parse({ ...valid(), settings: { unit: 'kg', step: 2.5, theme } }).settings.theme;
+    expect(withTheme('dark')).toBe('dark');
+    expect(withTheme('light')).toBe('light');
+    expect(withTheme('auto')).toBeUndefined();
+    expect(withTheme('purple')).toBeUndefined();
+    expect(parse(valid()).settings.theme).toBeUndefined();
+  });
+
   it('keeps valid weekly set goals and drops the rest', () => {
     const goals = { Chest: 12, Calves: 0, Back: 41, Quads: 2.5, Cardio: 10, Wings: 5 };
     const data = { ...valid(), settings: { unit: 'kg', step: 2.5, setGoals: goals } };

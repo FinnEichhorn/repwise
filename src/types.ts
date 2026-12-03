@@ -98,6 +98,8 @@ export interface Settings {
   skipSplitSetup?: boolean;
   /** Weekly working-set goal per muscle group; groups not listed use the default. 0 means no goal. */
   setGoals?: Partial<Record<MuscleGroup, number>>;
+  /** Light or dark chosen in Settings; absent follows the phone. */
+  theme?: 'light' | 'dark';
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

@@ -8,6 +8,25 @@ export function toDisplay(kg: number, unit: Unit): number {
   return unit === 'kg' ? kg : kg * LB_PER_KG;
 }
 
+/** Stored kilograms -> the number shown: 2 decimals in kg (1.25 kg plates), 0.1 in lb. */
+export function displayWeight(kg: number, unit: Unit): number {
+  return unit === 'kg' ? round2(kg) : Math.round(toDisplay(kg, unit) * 10) / 10;
+}
+
+/**
+ * A typed weight carried from one unit to the other. Pounds round to 0.1 as
+ * shown. Kilograms round to 0.05: every loadable kg weight is a multiple of
+ * it, and a pound figure is never off by more than half of it, so a kg weight
+ * shown in lb comes back exactly (60 kg -> 132.3 lb -> 60 kg, not 60.01).
+ * Text that isn't a number (blank, half-typed) is kept as it is.
+ */
+export function convertWeightText(text: string, from: Unit, to: Unit): string {
+  const n = from === to ? null : parseNumber(text);
+  if (n === null) return text;
+  const kg = fromDisplay(n, from);
+  return String(to === 'kg' ? round2(Math.round(kg * 20) / 20) : displayWeight(kg, to));
+}
+
 /** What the user typed -> stored kilograms. */
 export function fromDisplay(value: number, unit: Unit): number {
   return unit === 'kg' ? value : value / LB_PER_KG;
@@ -20,7 +39,7 @@ export function fromDisplay(value: number, unit: Unit): number {
 export function displaySets(sets: readonly SetEntry[], unit: Unit): SetEntry[] {
   return sets.map((s) => {
     const shown: SetEntry = {
-      weight: unit === 'kg' ? round2(s.weight) : Math.round(toDisplay(s.weight, unit) * 10) / 10,
+      weight: displayWeight(s.weight, unit),
       reps: s.reps,
     };
     if (s.warmup) shown.warmup = true;
