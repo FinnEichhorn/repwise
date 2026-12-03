@@ -1,0 +1,69 @@
+import { STRENGTH_GROUPS, groupOf, type MuscleGroup } from './catalog';
+import { addDays, mondayOf } from './format';
+import { totalReps, workingSets } from './stats';
+import type { Exercise, Session } from './types';
+
+// Training volume: working sets and reps per muscle group over a time frame.
+// Pure: no storage or DOM.
+
+/** The time frames the volume screen offers. */
+export type VolumeFrame = 'week' | '4w' | '12w';
+
+export interface VolumeRange {
+  /** First and last day counted, both YYYY-MM-DD and inclusive. */
+  from: string;
+  to: string;
+  /** Weeks the range spans, for a weekly average. */
+  weeks: number;
+}
+
+/** This week runs from Monday to today; the others are the last 28 or 84 days, today included. */
+export function volumeRange(frame: VolumeFrame, today: string): VolumeRange {
+  switch (frame) {
+    case 'week':
+      return { from: mondayOf(today), to: today, weeks: 1 };
+    case '4w':
+      return { from: addDays(today, -27), to: today, weeks: 4 };
+    case '12w':
+      return { from: addDays(today, -83), to: today, weeks: 12 };
+  }
+}
+
+export interface GroupVolume {
+  /** 'Other' gathers strength exercises with no muscle group. */
+  group: MuscleGroup | 'Other';
+  sets: number;
+  reps: number;
+  /** Ids of the exercises that added to it, for naming what has no group. */
+  exerciseIds: string[];
+}
+
+/**
+ * Working sets and reps per muscle group between `from` and `to`
+ * (inclusive). Every strength group is listed, in order, even at zero, so
+ * a group you skipped shows up; 'Other' comes last, and only when it has
+ * sets. Cardio and warm-ups are left out. Each exercise counts toward its
+ * main group only.
+ */
+export function volumeByGroup(
+  sessions: readonly Session[],
+  exerciseById: ReadonlyMap<string, Exercise>,
+  from: string,
+  to: string,
+): GroupVolume[] {
+  const totals = new Map<MuscleGroup | 'Other', GroupVolume>(
+    [...STRENGTH_GROUPS, 'Other' as const].map((group) => [group, { group, sets: 0, reps: 0, exerciseIds: [] }]),
+  );
+  for (const s of sessions) {
+    if (s.date < from || s.date > to) continue;
+    const exercise = exerciseById.get(s.exerciseId);
+    if (!exercise || exercise.kind === 'cardio') continue;
+    const sets = workingSets(s.sets);
+    if (!sets.length) continue;
+    const total = totals.get(groupOf(exercise) ?? 'Other')!;
+    total.sets += sets.length;
+    total.reps += totalReps(sets);
+    if (!total.exerciseIds.includes(exercise.id)) total.exerciseIds.push(exercise.id);
+  }
+  return [...totals.values()].filter((t) => t.group !== 'Other' || t.sets > 0);
+}

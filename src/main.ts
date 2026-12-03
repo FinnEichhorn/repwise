@@ -10,6 +10,7 @@ import { allView } from './views/allView';
 import { dayView } from './views/day';
 import { exerciseView } from './views/exercise';
 import { historyView } from './views/history';
+import { volumeView } from './views/volume';
 import { homeView } from './views/home';
 import { newExerciseView } from './views/newExercise';
 import { settingsView } from './views/settings';
@@ -26,6 +27,8 @@ function load(route: Route): Promise<View> {
       return allView();
     case 'history':
       return historyView();
+    case 'volume':
+      return volumeView();
     case 'day':
       return dayView(route.dayId);
     case 'exercise':

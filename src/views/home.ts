@@ -114,6 +114,7 @@ function pickerView(data: AppData): View {
           'span',
           { class: 'text-links' },
           h('a', { class: 'text-link', href: href({ name: 'history' }) }, 'History'),
+          h('a', { class: 'text-link', href: href({ name: 'volume' }) }, 'Volume'),
           h('a', { class: 'text-link', href: href({ name: 'all' }) }, 'All exercises'),
           h('a', { class: 'text-link', href: href({ name: 'split' }) }, 'Edit split'),
         ),
@@ -130,7 +131,14 @@ function noSplitView(data: AppData): View {
       { class: 'stack' },
       backupBanner(data.settings, data.sessions.length),
       allExercisesList(data),
-      data.sessions.length ? h('a', { class: 'text-link', href: href({ name: 'history' }) }, 'History') : null,
+      data.sessions.length
+        ? h(
+            'span',
+            { class: 'text-links' },
+            h('a', { class: 'text-link', href: href({ name: 'history' }) }, 'History'),
+            h('a', { class: 'text-link', href: href({ name: 'volume' }) }, 'Volume'),
+          )
+        : null,
       h('button', { class: 'link', type: 'button', onClick: () => setSkip(false) }, 'Organise exercises into a split'),
     ),
   };

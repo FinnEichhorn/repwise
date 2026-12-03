@@ -171,6 +171,18 @@ function utcDay(iso: string): number {
   return Date.UTC(y, m - 1, d);
 }
 
+/** The date `days` after `iso` (before, when negative). */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(utcDay(iso) + days * 86_400_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** The Monday of the week `iso` falls in. */
+export function mondayOf(iso: string): string {
+  const weekday = new Date(utcDay(iso)).getUTCDay(); // 0 = Sunday
+  return addDays(iso, -((weekday + 6) % 7));
+}
+
 /** Whole days from `from` to `to` (both YYYY-MM-DD). */
 export function daysBetween(from: string, to: string): number {
   return Math.round((utcDay(to) - utcDay(from)) / 86_400_000);

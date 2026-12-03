@@ -1,3 +1,4 @@
+import { isStrengthGroup } from './catalog';
 import { isISODate } from './format';
 import { APP_ID, APP_NAME, LEGACY_APP_IDS } from './brand';
 import { cleanName, nameKey, validateName } from './names';
@@ -117,6 +118,8 @@ export function parseBackup(text: string): Backup {
     if (raw.kind === 'cardio') exercise.kind = 'cardio';
     else if (raw.kind !== undefined && raw.kind !== 'strength') fail(`${where} has an unknown kind.`);
     if (exercise.kind === 'cardio' && raw.cardioLog === 'distance') exercise.cardioLog = 'distance';
+    // A group this version doesn't know is dropped: the exercise falls back to the bank's group.
+    if (exercise.kind !== 'cardio' && isStrengthGroup(raw.group)) exercise.group = raw.group;
     return exercise;
   });
   const cardioIds = new Set(exercises.filter((e) => e.kind === 'cardio').map((e) => e.id));

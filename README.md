@@ -11,6 +11,7 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 - **Warm-up sets.** Tap a set's number to mark it as a warm-up (it shows **W**). Warm-ups are kept and pre-filled next time, but left out of the charts, PRs and volume, and they're compared with last time's warm-ups only.
 - **History.** Every workout by date, with the split days trained and what you did on each exercise (Home → History).
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
+- **Volume.** Working sets and reps per muscle group (Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core) for this week, the last 4 weeks or the last 12 weeks, with a weekly average. Each exercise counts toward its main group only. Bank exercises know their group; for your own, pick one when you create it or on its page.
 - **Cardio too.** Cardio exercises (treadmill, bike, rower and more in the exercise bank, or any exercise you mark as cardio) log time and speed instead of weight and reps. Add a part for a warm-up or a change of speed; distance is worked out for you, and the chart shows distance, time or average speed. For an outdoor run or ride, switch the exercise to **Log by: Distance** and enter time and distance instead; the average speed is worked out from them. Outdoor run, Walk, Cycling, Rowing machine and Swimming from the bank start out logged by distance.
 - **Works offline** once it's been opened, and installs to your phone's home screen like an app.
 - **Private.** Your data stays on your device (IndexedDB). There are no accounts and no server. Export a backup file from Settings now and then.
@@ -58,6 +59,7 @@ After you push changes, the installed app updates itself the next time you open 
 |---|---|
 | [src/split.ts](src/split.ts) | Pure split logic: day order, moving items, exercises per day, done today, next exercise, last trained |
 | [src/stats.ts](src/stats.ts) | Pure calculations: volume, Epley 1RM, top set, PR detection, set-by-set comparison |
+| [src/volume.ts](src/volume.ts) | Pure calculations: sets and reps per muscle group over a time frame |
 | [src/format.ts](src/format.ts) | Unit conversion, `3 × 8 @ 60 kg` / `60×8 · 65×6 kg` formatting, dates |
 | [src/db.ts](src/db.ts) | IndexedDB storage: exercises, sessions, split days, settings, backup import/export. v2 added the days store; upgrading from v1 keeps all data. |
 | [src/backup.ts](src/backup.ts) | Strict validation of backup files before anything is replaced |

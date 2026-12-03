@@ -1,3 +1,4 @@
+import { STRENGTH_GROUPS, isStrengthGroup, type MuscleGroup } from '../catalog';
 import { DuplicateExerciseError, addExercise, getSettings, listDays, listExercises, listSessions } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { daysBetween, formatSession, relativeDay, todayISO } from '../format';
@@ -7,6 +8,29 @@ import { compareSessions } from '../stats';
 import type { Exercise, Session, Settings, SplitDay } from '../types';
 
 // Pieces shared by several screens.
+
+/**
+ * A muscle-group dropdown for a strength exercise. "Not set" is offered
+ * only when `allowUnset` (the bank doesn't know the name) or nothing is set.
+ */
+export function groupSelect(
+  id: string,
+  value: MuscleGroup | undefined,
+  onChange: (group: MuscleGroup | undefined) => void,
+  allowUnset = true,
+): HTMLSelectElement {
+  const select = h(
+    'select',
+    {
+      id,
+      onChange: () => onChange(isStrengthGroup(select.value) ? select.value : undefined),
+    },
+    (allowUnset || !value) && h('option', { value: '' }, 'Not set'),
+    ...STRENGTH_GROUPS.map((g) => h('option', { value: g }, g)),
+  );
+  select.value = value ?? '';
+  return select;
+}
 
 export interface AppData {
   exercises: Exercise[];

@@ -6,6 +6,7 @@ import {
   renameExercise,
   setDayExercises,
   setExerciseDays,
+  setExerciseGroup,
   setExerciseKind,
 } from '../db';
 import { errorMessage, h, toast } from '../dom';
@@ -23,7 +24,7 @@ import {
 } from '../format';
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
-import { searchBank, similarExercises, type BankEntry } from '../catalog';
+import { bankGroupOf, groupOf, searchBank, similarExercises, type BankEntry } from '../catalog';
 import { daysContaining, doneInDay, exercisesDoneOn, exercisesInDay, nextExercise, pastAlternatives } from '../split';
 import { claimCelebration } from '../storage';
 import {
@@ -44,7 +45,7 @@ import {
 } from '../stats';
 import { isCardio, type Exercise, type Session, type Settings, type SplitDay, type Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
-import { dayChips, exerciseRow, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
+import { dayChips, exerciseRow, groupSelect, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
 import { showCelebration } from './celebrate';
 import type { View } from './view';
 
@@ -488,6 +489,23 @@ function manageCard(exercise: Exercise, sessionCount: number, back: Route, day: 
   return h(
     'section',
     { class: 'manage stack' },
+    !isCardio(exercise) && [
+      h('label', { for: 'exercise-group' }, 'Muscle group', h('span', { class: 'muted small' }, ' (for Volume)')),
+      groupSelect(
+        'exercise-group',
+        groupOf(exercise),
+        async (group) => {
+          try {
+            const now = groupOf(await setExerciseGroup(exercise.id, group));
+            toast(now ? `Counts toward ${now}` : 'No muscle group');
+            rerender(true);
+          } catch (error) {
+            toast(`Couldn’t change: ${errorMessage(error)}`);
+          }
+        },
+        !bankGroupOf(exercise.name),
+      ),
+    ],
     inDay &&
       h(
         'button',

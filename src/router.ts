@@ -9,6 +9,8 @@ export type Route =
   | { name: 'all' }
   /** Every session, grouped by date. */
   | { name: 'history' }
+  /** Working sets and reps per muscle group over a time frame. */
+  | { name: 'volume' }
   /** One day of the split, its exercises in the user's order. */
   | { name: 'day'; dayId: string }
   /**
@@ -35,6 +37,7 @@ export function parseRoute(hash: string): Route {
     case 1:
       if (a === 'all') return { name: 'all' };
       if (a === 'history') return { name: 'history' };
+      if (a === 'volume') return { name: 'volume' };
       if (a === 'new') return { name: 'new' };
       if (a === 'split') return { name: 'split' };
       if (a === 'settings') return { name: 'settings' };
@@ -65,6 +68,8 @@ export function href(route: Route): string {
       return '#/all';
     case 'history':
       return '#/history';
+    case 'volume':
+      return '#/volume';
     case 'day':
       return `#/day/${enc(route.dayId)}`;
     case 'exercise':

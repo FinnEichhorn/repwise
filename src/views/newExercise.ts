@@ -1,10 +1,10 @@
-import { kindForName } from '../catalog';
+import { bankGroupOf, kindForName, type MuscleGroup } from '../catalog';
 import { DuplicateExerciseError, addExercise, addExercisesToDay, listDays } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { MAX_NAME_LENGTH } from '../names';
 import { go } from '../router';
 import type { ExerciseKind } from '../types';
-import { dayChips } from './parts';
+import { dayChips, groupSelect } from './parts';
 import type { View } from './view';
 
 /** `dayId`: the day the user came from, ticked already and where "Back" returns. */
@@ -15,6 +15,19 @@ export async function newExerciseView(dayId?: string): Promise<View> {
   let kind: ExerciseKind = 'strength';
   /** Until the user picks, a cardio name from the bank ("Rowing machine") picks cardio for them. */
   let kindChosen = false;
+  /** Likewise, a bank name fills in its muscle group until the user picks one. */
+  let group: MuscleGroup | undefined;
+  let groupChosen = false;
+  const groupPicker = groupSelect('exercise-group', group, (g) => {
+    groupChosen = true;
+    group = g;
+  });
+  const groupField = h(
+    'div',
+    { class: 'stack' },
+    h('label', { for: 'exercise-group' }, 'Muscle group', h('span', { class: 'muted small' }, ' (for Volume)')),
+    groupPicker,
+  );
 
   const kindButtons = h(
     'div',
@@ -42,6 +55,7 @@ export async function newExerciseView(dayId?: string): Promise<View> {
     for (const b of kindButtons.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.kind === k));
     kindHint.textContent =
       k === 'cardio' ? 'Log time with speed or distance instead of weight × reps.' : 'Log weight × reps for each set.';
+    groupField.hidden = k === 'cardio';
   }
   setKind(kind);
 
@@ -59,6 +73,11 @@ export async function newExerciseView(dayId?: string): Promise<View> {
     'data-autofocus': true,
     onInput: () => {
       if (!kindChosen) setKind(kindForName(input.value));
+      if (!groupChosen) {
+        const bank = bankGroupOf(input.value);
+        group = bank === 'Cardio' ? undefined : bank;
+        groupPicker.value = group ?? '';
+      }
     },
   });
 
@@ -69,7 +88,7 @@ export async function newExerciseView(dayId?: string): Promise<View> {
       onSubmit: async (e: SubmitEvent) => {
         e.preventDefault();
         try {
-          const exercise = await addExercise(input.value, selected, kind);
+          const exercise = await addExercise(input.value, selected, kind, group);
           go({ name: 'exercise', id: exercise.id, dayId: fromDay?.id });
         } catch (err) {
           if (err instanceof DuplicateExerciseError) {
@@ -92,6 +111,7 @@ export async function newExerciseView(dayId?: string): Promise<View> {
     h('p', { class: 'field-label', id: 'exercise-kind-label' }, 'Type'),
     kindButtons,
     kindHint,
+    groupField,
     days.length
       ? [
           h('p', { class: 'field-label' }, 'Days it’s part of', h('span', { class: 'muted small' }, ' (tap any number)')),

@@ -15,9 +15,10 @@ import type { Exercise } from '../src/types';
 const ex = (id: string, name: string): Exercise => ({ id, name, nameKey: nameKey(name), createdAt: '2026-11-01T00:00:00.000Z' });
 
 const bank: BankEntry[] = [
-  { name: 'Leg press', group: 'Legs' },
+  { name: 'Leg press', group: 'Quads' },
   { name: 'Bench press', group: 'Chest' },
-  { name: 'Back squat', group: 'Legs' },
+  { name: 'Back squat', group: 'Quads' },
+  { name: 'Lying leg curl', group: 'Hamstrings' },
   { name: 'Lat pulldown', group: 'Back' },
 ];
 
@@ -38,7 +39,7 @@ describe('searchBank', () => {
   it('lists everything with an empty query, bank in muscle-group order', () => {
     const result = searchBank('', [ex('a', 'Zercher squat')], { bank });
     expect(result.yours.map((e) => e.name)).toEqual(['Zercher squat']);
-    expect(result.bank.map((b) => b.name)).toEqual(['Bench press', 'Lat pulldown', 'Back squat', 'Leg press']);
+    expect(result.bank.map((b) => b.name)).toEqual(['Bench press', 'Lat pulldown', 'Back squat', 'Leg press', 'Lying leg curl']);
     expect(result.create).toBeUndefined();
   });
 
@@ -47,8 +48,10 @@ describe('searchBank', () => {
     expect(result.bank.map((b) => b.name)).toEqual(['Bench press']);
   });
 
-  it('matches bank entries by muscle group', () => {
-    expect(searchBank('legs', [], { bank }).bank.map((b) => b.name)).toEqual(['Back squat', 'Leg press']);
+  it('matches bank entries by muscle group, and by arms or legs', () => {
+    expect(searchBank('quads', [], { bank }).bank.map((b) => b.name)).toEqual(['Back squat', 'Leg press']);
+    expect(searchBank('legs', [], { bank }).bank.map((b) => b.name)).toEqual(['Back squat', 'Leg press', 'Lying leg curl']);
+    expect(searchBank('arms', []).bank.map((b) => b.name)).toEqual(expect.arrayContaining(['Barbell curl', 'Skull crusher']));
   });
 
   it('hides a bank entry the user already has, even when that exercise is excluded', () => {
@@ -107,6 +110,25 @@ describe('groupOf', () => {
     expect(groupOf(ex('1', 'bench PRESS'))).toBe('Chest');
     expect(groupOf({ ...ex('2', 'Hill sprints'), kind: 'cardio' })).toBe('Cardio');
     expect(groupOf(ex('3', 'My weird lift'))).toBeUndefined();
+  });
+
+  it('splits arms and legs into their muscles', () => {
+    expect(groupOf(ex('1', 'Hammer curl'))).toBe('Biceps');
+    expect(groupOf(ex('2', 'Skull crusher'))).toBe('Triceps');
+    expect(groupOf(ex('3', 'Back squat'))).toBe('Quads');
+    expect(groupOf(ex('4', 'Romanian deadlift'))).toBe('Hamstrings');
+    expect(groupOf(ex('5', 'Hip thrust'))).toBe('Glutes');
+    expect(groupOf(ex('6', 'Seated calf raise'))).toBe('Calves');
+  });
+
+  it('prefers the group the user chose, but never for cardio', () => {
+    expect(groupOf({ ...ex('1', 'My weird lift'), group: 'Glutes' })).toBe('Glutes');
+    expect(groupOf({ ...ex('2', 'Bench press'), group: 'Triceps' })).toBe('Triceps');
+    expect(groupOf({ ...ex('3', 'Hill sprints'), kind: 'cardio', group: 'Quads' })).toBe('Cardio');
+  });
+
+  it('gives a bank cardio name switched to strength no group', () => {
+    expect(groupOf(ex('1', 'Rowing machine'))).toBeUndefined();
   });
 });
 

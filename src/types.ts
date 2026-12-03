@@ -1,3 +1,5 @@
+import type { MuscleGroup } from './catalog';
+
 export type Unit = 'kg' | 'lb';
 
 /** One set. Weight is always stored in kilograms; 0 means bodyweight. */
@@ -37,6 +39,11 @@ export interface Exercise {
   kind?: ExerciseKind;
   /** Cardio only. Absent means speed. */
   cardioLog?: CardioLog;
+  /**
+   * Strength only: the muscle group the user chose. Absent means the bank's
+   * group for its name, or none for a name the bank doesn't know.
+   */
+  group?: MuscleGroup;
   createdAt: string;
 }
 

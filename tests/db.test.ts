@@ -29,6 +29,7 @@ import {
   setDayExercises,
   setExerciseDays,
   setCardioLog,
+  setExerciseGroup,
   setExerciseKind,
 } from '../src/db';
 import type { Session } from '../src/types';
@@ -373,5 +374,28 @@ describe('cardio', () => {
     await importBackup(parseBackup(JSON.stringify(await exportBackup())));
     expect((await listExercises())[0]?.kind).toBe('cardio');
     expect((await listSessions())[0]?.cardio).toEqual([{ seconds: 1800, speed: 10 }]);
+  });
+});
+
+describe('muscle groups', () => {
+  it('stores a chosen group only when it differs from the bank’s', async () => {
+    expect(await addExercise('Weird lift', [], 'strength', 'Glutes')).toMatchObject({ group: 'Glutes' });
+    expect(await addExercise('Hip thrust', [], 'strength', 'Glutes')).not.toHaveProperty('group');
+    expect(await addExercise('Hill sprints', [], 'cardio', 'Quads')).not.toHaveProperty('group');
+  });
+
+  it('changes and clears the group, and survives a backup', async () => {
+    const lift = await addExercise('Weird lift');
+    expect(await setExerciseGroup(lift.id, 'Calves')).toMatchObject({ group: 'Calves' });
+    const backup = parseBackup(JSON.stringify(await exportBackup()));
+    expect(backup.exercises.find((e) => e.id === lift.id)!.group).toBe('Calves');
+    expect(await setExerciseGroup(lift.id, undefined)).not.toHaveProperty('group');
+  });
+
+  it('refuses a group for cardio, and drops it when an exercise becomes cardio', async () => {
+    const run = await addExercise('Treadmill run');
+    await expect(setExerciseGroup(run.id, 'Quads')).rejects.toBeInstanceOf(InvalidInputError);
+    const lift = await addExercise('Weird lift', [], 'strength', 'Quads');
+    expect(await setExerciseKind(lift.id, 'cardio')).not.toHaveProperty('group');
   });
 });

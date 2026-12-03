@@ -5,9 +5,38 @@ import type { CardioLog, Exercise, ExerciseKind } from './types';
 // exercises. Bank entries only become real exercises once the user adds one.
 // No storage or DOM here.
 
-/** The bank's groups: muscle groups, plus Cardio. */
-export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Cardio'] as const;
+/** The bank's groups: muscle groups, plus Cardio. Each exercise counts toward its main group only. */
+export const MUSCLE_GROUPS = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Biceps',
+  'Triceps',
+  'Quads',
+  'Hamstrings',
+  'Glutes',
+  'Calves',
+  'Core',
+  'Cardio',
+] as const;
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
+
+/** The groups a strength exercise can belong to. */
+export const STRENGTH_GROUPS = MUSCLE_GROUPS.filter((g) => g !== 'Cardio');
+
+export function isStrengthGroup(value: unknown): value is MuscleGroup {
+  return typeof value === 'string' && value !== 'Cardio' && (MUSCLE_GROUPS as readonly string[]).includes(value);
+}
+
+/** Wider words a search also matches, so "arms" and "legs" still find their exercises. */
+const REGION: Partial<Record<MuscleGroup, string>> = {
+  Biceps: 'arms',
+  Triceps: 'arms',
+  Quads: 'legs',
+  Hamstrings: 'legs',
+  Glutes: 'legs',
+  Calves: 'legs',
+};
 
 export interface BankEntry {
   name: string;
@@ -62,7 +91,7 @@ const BANK_NAMES: Record<MuscleGroup, string[]> = {
     'Face pull',
     'Upright row',
   ],
-  Arms: [
+  Biceps: [
     'Barbell curl',
     'EZ-bar curl',
     'Dumbbell curl',
@@ -71,15 +100,17 @@ const BANK_NAMES: Record<MuscleGroup, string[]> = {
     'Preacher curl',
     'Cable curl',
     'Concentration curl',
+    'Wrist curl',
+  ],
+  Triceps: [
     'Close-grip bench press',
     'Skull crusher',
     'Triceps pushdown',
     'Rope pushdown',
     'Overhead triceps extension',
     'Triceps dip',
-    'Wrist curl',
   ],
-  Legs: [
+  Quads: [
     'Back squat',
     'Front squat',
     'Goblet squat',
@@ -89,21 +120,18 @@ const BANK_NAMES: Record<MuscleGroup, string[]> = {
     'Walking lunge',
     'Reverse lunge',
     'Step-up',
+    'Leg extension',
+  ],
+  Hamstrings: [
     'Romanian deadlift',
     'Stiff-leg deadlift',
-    'Sumo deadlift',
     'Good morning',
-    'Hip thrust',
-    'Glute bridge',
-    'Leg extension',
     'Lying leg curl',
     'Seated leg curl',
     'Nordic curl',
-    'Hip abduction',
-    'Hip adduction',
-    'Standing calf raise',
-    'Seated calf raise',
   ],
+  Glutes: ['Hip thrust', 'Glute bridge', 'Sumo deadlift', 'Hip abduction', 'Hip adduction'],
+  Calves: ['Standing calf raise', 'Seated calf raise'],
   Core: [
     'Plank',
     'Side plank',
@@ -175,7 +203,7 @@ const byNameKey = (a: { name: string }, b: { name: string }): number =>
  * Searches the user's exercises and the bank together. `exclude` hides
  * exercises by id (e.g. ones already in the day); a bank entry is hidden
  * whenever the user already has an exercise of that name, excluded or not.
- * Bank entries also match on their muscle group, so "legs" lists leg work.
+ * Bank entries also match on their muscle group and its region, so "legs" lists leg work.
  */
 export function searchBank(
   query: string,
@@ -191,7 +219,7 @@ export function searchBank(
   const found = bank
     .filter((b) => {
       const key = nameKey(b.name);
-      return !owned.has(key) && matches(terms, `${key} ${b.group.toLocaleLowerCase()}`);
+      return !owned.has(key) && matches(terms, `${key} ${b.group.toLocaleLowerCase()} ${REGION[b.group] ?? ''}`);
     })
     .sort((a, b) => groupOrder(a.group) - groupOrder(b.group) || byNameKey(a, b));
 
@@ -203,9 +231,19 @@ export function searchBank(
 
 const GROUP_BY_KEY = new Map(EXERCISE_BANK.map((b) => [nameKey(b.name), b.group]));
 
-/** The bank's muscle group for an exercise, if the bank knows it. Cardio the user made up still counts as Cardio. */
-export function groupOf(exercise: Pick<Exercise, 'nameKey' | 'kind'>): MuscleGroup | undefined {
-  return GROUP_BY_KEY.get(exercise.nameKey) ?? (exercise.kind === 'cardio' ? 'Cardio' : undefined);
+/** The bank's muscle group for a name, if the bank knows it. */
+export function bankGroupOf(name: string): MuscleGroup | undefined {
+  return GROUP_BY_KEY.get(nameKey(name));
+}
+
+/**
+ * An exercise's muscle group: the one the user chose, else the bank's.
+ * Cardio the user made up still counts as Cardio.
+ */
+export function groupOf(exercise: Pick<Exercise, 'nameKey' | 'kind' | 'group'>): MuscleGroup | undefined {
+  if (exercise.kind === 'cardio') return 'Cardio';
+  const bank = GROUP_BY_KEY.get(exercise.nameKey);
+  return exercise.group ?? (bank === 'Cardio' ? undefined : bank);
 }
 
 export interface Similar {

@@ -147,6 +147,18 @@ describe('parseBackup with cardio (v3)', () => {
   });
 });
 
+describe('parseBackup with muscle groups', () => {
+  it('keeps a known group and drops an unknown one', () => {
+    const data = valid();
+    data.exercises.push({ id: 'e2', name: 'Weird lift', nameKey: 'x', createdAt: '2026-11-01T10:00:00.000Z' });
+    Object.assign(data.exercises[0]!, { group: 'Triceps' });
+    Object.assign(data.exercises[1]!, { group: 'Legs' });
+    const [bench, weird] = parse(data).exercises;
+    expect(bench!.group).toBe('Triceps');
+    expect(weird).not.toHaveProperty('group');
+  });
+});
+
 describe('parseBackup with warm-up sets', () => {
   it('keeps warm-up marks', () => {
     const data = valid();

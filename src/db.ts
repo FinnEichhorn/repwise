@@ -1,6 +1,6 @@
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from './backup';
 import { APP_ID, APP_NAME } from './brand';
-import { cardioLogForName, kindForName } from './catalog';
+import { bankGroupOf, cardioLogForName, isStrengthGroup, kindForName, type MuscleGroup } from './catalog';
 import { newId } from './id';
 import { cleanName, nameKey, validateName } from './names';
 import { sortDays, validateDayName, withMembership } from './split';
@@ -171,23 +171,39 @@ function kindFields(name: string, kind: ExerciseKind): Pick<Exercise, 'kind' | '
   return cardioLogForName(name) === 'distance' ? { kind, cardioLog: 'distance' } : { kind };
 }
 
-function newExercise(name: string, kind: ExerciseKind, createdAt: string): Exercise {
-  return { id: newId(), name: cleanName(name), nameKey: nameKey(name), ...kindFields(name, kind), createdAt };
+/** A chosen group is stored only for strength, and only when it differs from the bank's. */
+function groupField(name: string, kind: ExerciseKind | undefined, group: MuscleGroup | undefined): Pick<Exercise, 'group'> {
+  if (kind === 'cardio' || !group || group === bankGroupOf(name)) return {};
+  if (!isStrengthGroup(group)) throw new InvalidInputError('That isn’t a muscle group.');
+  return { group };
+}
+
+function newExercise(name: string, kind: ExerciseKind, createdAt: string, group?: MuscleGroup): Exercise {
+  return {
+    id: newId(),
+    name: cleanName(name),
+    nameKey: nameKey(name),
+    ...kindFields(name, kind),
+    ...groupField(name, kind, group),
+    createdAt,
+  };
 }
 
 /**
  * Creates an exercise and appends it to the given days. Without a `kind`,
  * a cardio name from the bank ("Rowing machine") makes a cardio exercise.
+ * `group`: the muscle group the user picked, for strength.
  */
 export async function addExercise(
   name: string,
   dayIds: readonly string[] = [],
   kind: ExerciseKind = kindForName(name),
+  group?: MuscleGroup,
 ): Promise<Exercise> {
   checkName(name);
   const existing = await findExerciseByName(name);
   if (existing) throw new DuplicateExerciseError(existing);
-  const exercise = newExercise(name, kind, new Date().toISOString());
+  const exercise = newExercise(name, kind, new Date().toISOString(), group);
   await withTx(['exercises', 'days'], 'readwrite', (tx) => {
     tx.objectStore('exercises').add(exercise);
     const days = tx.objectStore('days');
@@ -221,8 +237,8 @@ export async function setExerciseKind(id: string, kind: ExerciseKind): Promise<E
   if ((await listSessions(id)).length) {
     throw new InvalidInputError('This exercise already has sessions, so it can’t switch between strength and cardio.');
   }
-  const { kind: _old, cardioLog: _log, ...rest } = exercise;
-  const changed: Exercise = { ...rest, ...kindFields(exercise.name, kind) };
+  const { kind: _old, cardioLog: _log, group, ...rest } = exercise;
+  const changed: Exercise = { ...rest, ...kindFields(exercise.name, kind), ...groupField(exercise.name, kind, group) };
   await withTx(['exercises'], 'readwrite', (tx) => {
     tx.objectStore('exercises').put(changed);
   });
@@ -239,6 +255,22 @@ export async function setCardioLog(id: string, log: CardioLog): Promise<Exercise
   if (exercise.kind !== 'cardio') throw new InvalidInputError('Only cardio exercises are logged by speed or distance.');
   const { cardioLog: _old, ...rest } = exercise;
   const changed: Exercise = log === 'distance' ? { ...rest, cardioLog: log } : rest;
+  await withTx(['exercises'], 'readwrite', (tx) => {
+    tx.objectStore('exercises').put(changed);
+  });
+  return changed;
+}
+
+/**
+ * Sets the muscle group a strength exercise counts toward. Undefined (or
+ * the bank's own group) goes back to the bank's group for its name.
+ */
+export async function setExerciseGroup(id: string, group: MuscleGroup | undefined): Promise<Exercise> {
+  const exercise = await getExercise(id);
+  if (!exercise) throw new InvalidInputError('That exercise no longer exists.');
+  if (exercise.kind === 'cardio') throw new InvalidInputError('Cardio exercises have no muscle group.');
+  const { group: _old, ...rest } = exercise;
+  const changed: Exercise = { ...rest, ...groupField(exercise.name, exercise.kind, group) };
   await withTx(['exercises'], 'readwrite', (tx) => {
     tx.objectStore('exercises').put(changed);
   });
