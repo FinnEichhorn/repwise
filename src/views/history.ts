@@ -42,6 +42,7 @@ export async function historyView(): Promise<View> {
           exerciseRow(exerciseById.get(s.exerciseId)!, {
             route: { name: 'exercise', id: s.exerciseId },
             meta: formatSession(s, settings.unit),
+            extra: s.swappedFrom && exerciseById.has(s.swappedFrom) ? `Instead of ${exerciseById.get(s.swappedFrom)!.name}` : undefined,
           }),
         ),
       ),

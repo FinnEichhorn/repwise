@@ -264,14 +264,22 @@ function distanceRows(): RowKind<CardioEntry> {
   };
 }
 
-/** `dayId`: the split day being trained; new sessions are tagged with it. */
-export function logForm(exercise: Exercise, sessions: Session[], settings: Settings, dayId?: string): LogForm {
-  if (!isCardio(exercise)) return buildForm(strengthRows(settings), exercise, sessions, settings, dayId);
+/** What new sessions are tagged with: the split day being trained, and the exercise this one stands in for. */
+export type SessionTag = Pick<Session, 'dayId' | 'swappedFrom'>;
+
+/** Only the tags that apply: a stand-in is always logged under a day. */
+function tagFields({ dayId, swappedFrom }: SessionTag): SessionTag {
+  if (!dayId) return {};
+  return swappedFrom ? { dayId, swappedFrom } : { dayId };
+}
+
+export function logForm(exercise: Exercise, sessions: Session[], settings: Settings, tag: SessionTag = {}): LogForm {
+  if (!isCardio(exercise)) return buildForm(strengthRows(settings), exercise, sessions, settings, tag);
   const logBy: LogBy<CardioEntry> = {
     current: cardioLogOf(exercise),
     kinds: { speed: cardioRows(), distance: distanceRows() },
   };
-  return buildForm(logBy.kinds[logBy.current], exercise, sessions, settings, dayId, logBy);
+  return buildForm(logBy.kinds[logBy.current], exercise, sessions, settings, tag, logBy);
 }
 
 function buildForm<E>(
@@ -279,7 +287,7 @@ function buildForm<E>(
   exercise: Exercise,
   sessions: Session[],
   settings: Settings,
-  dayId?: string,
+  tag: SessionTag,
   logBy?: LogBy<E>,
 ): LogForm {
   const { unit } = settings;
@@ -658,7 +666,7 @@ function buildForm<E>(
     const logged = kind.store(entries);
     const session: Session = editing
       ? { ...editing, date, ...logged, updatedAt: now }
-      : { id: newId(), exerciseId: exercise.id, date, ...logged, createdAt: now, ...(dayId ? { dayId } : {}) };
+      : { id: newId(), exerciseId: exercise.id, date, ...logged, createdAt: now, ...tagFields(tag) };
     if (trimmedNote) session.note = trimmedNote;
     else delete session.note;
 

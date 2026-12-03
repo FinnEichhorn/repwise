@@ -11,8 +11,11 @@ export type Route =
   | { name: 'history' }
   /** One day of the split, its exercises in the user's order. */
   | { name: 'day'; dayId: string }
-  /** The log screen; `dayId` when opened from a day, for Back and "Next". */
-  | { name: 'exercise'; id: string; dayId?: string }
+  /**
+   * The log screen; `dayId` when opened from a day, for Back and "Next".
+   * `swapFor`: the day's exercise this one stands in for today.
+   */
+  | { name: 'exercise'; id: string; dayId?: string; swapFor?: string }
   /** New exercise; `dayId` pre-ticks that day. */
   | { name: 'new'; dayId?: string }
   /** Edit the list of days. */
@@ -27,7 +30,7 @@ export function parseRoute(hash: string): Route {
     .split('/')
     .filter(Boolean)
     .map((p) => decodeURIComponent(p));
-  const [a, b, c, d] = parts;
+  const [a, b, c, d, e, f] = parts;
   switch (parts.length) {
     case 1:
       if (a === 'all') return { name: 'all' };
@@ -44,6 +47,9 @@ export function parseRoute(hash: string): Route {
       break;
     case 4:
       if (a === 'day' && c === 'exercise') return { name: 'exercise', id: d!, dayId: b! };
+      break;
+    case 6:
+      if (a === 'day' && c === 'exercise' && e === 'for') return { name: 'exercise', id: d!, dayId: b!, swapFor: f! };
       break;
   }
   return { name: 'home' };
@@ -62,7 +68,8 @@ export function href(route: Route): string {
     case 'day':
       return `#/day/${enc(route.dayId)}`;
     case 'exercise':
-      return route.dayId ? `#/day/${enc(route.dayId)}/exercise/${enc(route.id)}` : `#/exercise/${enc(route.id)}`;
+      if (!route.dayId) return `#/exercise/${enc(route.id)}`;
+      return `#/day/${enc(route.dayId)}/exercise/${enc(route.id)}${route.swapFor ? `/for/${enc(route.swapFor)}` : ''}`;
     case 'new':
       return route.dayId ? `#/new/${enc(route.dayId)}` : '#/new';
     case 'split':

@@ -60,6 +60,11 @@ export interface Session {
   note?: string;
   /** The split day it was logged under, when opened from a day. */
   dayId?: string;
+  /**
+   * When done in place of an exercise in the day (that one was unavailable):
+   * the id of the exercise it stood in for. Only set together with `dayId`.
+   */
+  swappedFrom?: string;
   createdAt: string;
   updatedAt?: string;
 }

@@ -76,6 +76,17 @@ describe('parseBackup', () => {
     expect(backup.sessions[0]?.dayId).toBe('d1');
   });
 
+  it('keeps what a session stood in for only alongside its day and a known exercise', () => {
+    const e2 = { id: 'e2', name: 'Dumbbell press', createdAt: '2026-11-01T10:00:00.000Z' };
+    const day = { id: 'd1', name: 'Push', order: 0, exerciseIds: ['e2'], createdAt: '2026-11-01T00:00:00.000Z' };
+    const base = { ...valid(), version: 2, exercises: [...valid().exercises, e2], days: [day] };
+    const sessionWith = (extra: object) => parse({ ...base, sessions: [{ ...valid().sessions[0], ...extra }] }).sessions[0];
+    expect(sessionWith({ dayId: 'd1', swappedFrom: 'e2' })?.swappedFrom).toBe('e2');
+    expect(sessionWith({ swappedFrom: 'e2' })?.swappedFrom).toBeUndefined();
+    expect(sessionWith({ dayId: 'd1', swappedFrom: 'gone' })?.swappedFrom).toBeUndefined();
+    expect(sessionWith({ dayId: 'd1', swappedFrom: 'e1' })?.swappedFrom).toBeUndefined();
+  });
+
   it('drops a session day link to a day that is not in the file', () => {
     const data = { ...valid(), version: 2, days: [], sessions: [{ ...valid().sessions[0], dayId: 'gone' }] };
     expect(parse(data).sessions[0]?.dayId).toBeUndefined();

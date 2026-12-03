@@ -18,6 +18,8 @@ describe('router', () => {
     ['#/settings', { name: 'settings' }],
     ['#/exercise/', { name: 'home' }],
     ['#/day/d1/oops/e1', { name: 'home' }],
+    ['#/day/d1/exercise/e2/for/e1', { name: 'exercise', id: 'e2', dayId: 'd1', swapFor: 'e1' }],
+    ['#/day/d1/exercise/e2/oops/e1', { name: 'home' }],
     ['#/nonsense/x/y', { name: 'home' }],
   ])('parses %j', (hash, route) => {
     expect(parseRoute(hash)).toEqual(route);
@@ -26,6 +28,7 @@ describe('router', () => {
   it.each<Route>([
     { name: 'exercise', id: 'a b/c' },
     { name: 'exercise', id: 'e/1', dayId: 'd 2' },
+    { name: 'exercise', id: 'e 2', dayId: 'd/1', swapFor: 'e/1' },
     { name: 'day', dayId: 'x/y' },
     { name: 'new', dayId: 'd1' },
     { name: 'splitDay', dayId: 'd1' },

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   daysContaining,
+  doneInDay,
   exercisesDoneOn,
   exercisesInDay,
   exercisesWithoutDay,
   lastTrained,
   moveItem,
   nextExercise,
+  pastAlternatives,
   sortDays,
+  swapsOn,
   validateDayName,
   withMembership,
 } from '../src/split';
@@ -129,5 +132,57 @@ describe('withMembership', () => {
     expect(withMembership(['a', 'b'], 'c', true)).toEqual(['a', 'b', 'c']);
     expect(withMembership(['a', 'b', 'c'], 'b', false)).toEqual(['a', 'c']);
     expect(withMembership(['a', 'b'], 'a', true)).toEqual(['a', 'b']);
+  });
+});
+
+describe('swaps', () => {
+  const push = day('push', 0, ['bench', 'fly']);
+  const swap = (exerciseId: string, from: string, date: string, at = '10'): Session => ({
+    ...session(exerciseId, date, 'push'),
+    id: `${exerciseId}-${date}-${at}`,
+    swappedFrom: from,
+    createdAt: `${date}T${at}:00:00.000Z`,
+  });
+
+  it('shows a stand-in on its day, only on the date it was done', () => {
+    const sessions = [swap('db-press', 'bench', '2026-12-01')];
+    expect(swapsOn(push, sessions, '2026-12-01')).toEqual(new Map([['bench', 'db-press']]));
+    expect(swapsOn(push, sessions, '2026-12-02').size).toBe(0);
+    expect(swapsOn(day('legs', 1, ['bench']), sessions, '2026-12-01').size).toBe(0);
+  });
+
+  it('ignores it once the original is done that day, left the day, or the stand-in is in the day', () => {
+    const date = '2026-12-01';
+    expect(swapsOn(push, [swap('db-press', 'bench', date), session('bench', date, 'push')], date).size).toBe(0);
+    expect(swapsOn(day('push', 0, ['fly']), [swap('db-press', 'bench', date)], date).size).toBe(0);
+    expect(swapsOn(push, [swap('fly', 'bench', date)], date).size).toBe(0);
+  });
+
+  it('uses the latest stand-in when there were several', () => {
+    const date = '2026-12-01';
+    const sessions = [swap('incline', 'bench', date, '11'), swap('db-press', 'bench', date, '10')];
+    expect(swapsOn(push, sessions, date).get('bench')).toBe('incline');
+  });
+
+  it('counts the original as done, so "Next" skips it', () => {
+    const date = '2026-12-01';
+    const done = doneInDay(push, [swap('db-press', 'bench', date)], date);
+    expect([...done].sort()).toEqual(['bench', 'db-press']);
+    expect(nextExercise(push, 'bench', done)).toBe('fly');
+  });
+
+  it('lists past stand-ins for an exercise, most recently used first', () => {
+    const sessions = [
+      swap('db-press', 'bench', '2026-11-01'),
+      swap('db-press', 'bench', '2026-11-08'),
+      swap('incline', 'bench', '2026-11-15'),
+      swap('cable', 'fly', '2026-11-20'),
+      session('db-press', '2026-11-22'),
+    ];
+    expect(pastAlternatives('bench', sessions)).toEqual([
+      { exerciseId: 'incline', count: 1, last: '2026-11-15' },
+      { exerciseId: 'db-press', count: 2, last: '2026-11-08' },
+    ]);
+    expect(pastAlternatives('squat', sessions)).toEqual([]);
   });
 });

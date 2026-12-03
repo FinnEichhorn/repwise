@@ -92,3 +92,56 @@ export function withMembership(exerciseIds: readonly string[], exerciseId: strin
   if (!member && has) return exerciseIds.filter((id) => id !== exerciseId);
   return [...exerciseIds];
 }
+
+/**
+ * The stand-ins used in this day on `date`: original exercise id -> id of
+ * the exercise done instead. A swap only counts while the original is still
+ * in the day, wasn't itself done that day, and the stand-in isn't one of the
+ * day's own exercises. If several stood in for one, the latest wins.
+ */
+export function swapsOn(day: SplitDay, sessions: readonly Session[], date: string): Map<string, string> {
+  const inDay = new Set(day.exerciseIds);
+  const done = exercisesDoneOn(sessions, date);
+  const swaps = new Map<string, string>();
+  const latest = new Map<string, string>();
+  for (const s of sessions) {
+    const from = s.swappedFrom;
+    if (!from || s.dayId !== day.id || s.date !== date) continue;
+    if (!inDay.has(from) || done.has(from) || inDay.has(s.exerciseId)) continue;
+    const seen = latest.get(from);
+    if (seen && seen > s.createdAt) continue;
+    latest.set(from, s.createdAt);
+    swaps.set(from, s.exerciseId);
+  }
+  return swaps;
+}
+
+/** Exercises that count as done in this day on `date`: those logged, plus any that something stood in for. */
+export function doneInDay(day: SplitDay, sessions: readonly Session[], date: string): Set<string> {
+  const done = exercisesDoneOn(sessions, date);
+  for (const original of swapsOn(day, sessions, date).keys()) done.add(original);
+  return done;
+}
+
+export interface PastAlternative {
+  exerciseId: string;
+  /** How many sessions it was logged in place of the original. */
+  count: number;
+  /** The latest date it stood in, YYYY-MM-DD. */
+  last: string;
+}
+
+/** Exercises done in place of `originalId` before, most recently used first. */
+export function pastAlternatives(originalId: string, sessions: readonly Session[]): PastAlternative[] {
+  const found = new Map<string, PastAlternative>();
+  for (const s of sessions) {
+    if (s.swappedFrom !== originalId || s.exerciseId === originalId) continue;
+    const seen = found.get(s.exerciseId);
+    if (!seen) found.set(s.exerciseId, { exerciseId: s.exerciseId, count: 1, last: s.date });
+    else {
+      seen.count++;
+      if (s.date > seen.last) seen.last = s.date;
+    }
+  }
+  return [...found.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : b.count - a.count));
+}

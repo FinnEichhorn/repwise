@@ -174,6 +174,10 @@ export function parseBackup(text: string): Backup {
     if (typeof raw.updatedAt === 'string') session.updatedAt = raw.updatedAt;
     // Keep the day it was logged under only if that day is in the file.
     if (typeof raw.dayId === 'string' && dayIds.has(raw.dayId)) session.dayId = raw.dayId;
+    // And what it stood in for, only alongside that day and if that exercise is in the file.
+    if (session.dayId && typeof raw.swappedFrom === 'string' && ids.has(raw.swappedFrom) && raw.swappedFrom !== exerciseId) {
+      session.swappedFrom = raw.swappedFrom;
+    }
     return session;
   });
 

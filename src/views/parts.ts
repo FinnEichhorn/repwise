@@ -1,7 +1,7 @@
-import { getSettings, listDays, listExercises, listSessions } from '../db';
-import { h } from '../dom';
+import { DuplicateExerciseError, addExercise, getSettings, listDays, listExercises, listSessions } from '../db';
+import { errorMessage, h, toast } from '../dom';
 import { daysBetween, formatSession, relativeDay, todayISO } from '../format';
-import { href, type Route } from '../router';
+import { go, href, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { compareSessions } from '../stats';
 import type { Exercise, Session, Settings, SplitDay } from '../types';
@@ -33,6 +33,20 @@ export function latestByExercise(sessions: readonly Session[]): Map<string, Sess
     if (!current || compareSessions(s, current) > 0) latest.set(s.exerciseId, s);
   }
   return latest;
+}
+
+/** Opens the exercise with this name, creating it first if it's new. `routeFor` picks the screen. */
+export async function openOrCreate(
+  name: string,
+  routeFor: (id: string) => Route = (id) => ({ name: 'exercise', id }),
+): Promise<void> {
+  try {
+    const exercise = await addExercise(name);
+    go(routeFor(exercise.id));
+  } catch (error) {
+    if (error instanceof DuplicateExerciseError) go(routeFor(error.existing.id));
+    else toast(errorMessage(error));
+  }
 }
 
 export function byName(a: Exercise, b: Exercise): number {

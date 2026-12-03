@@ -200,3 +200,38 @@ export function searchBank(
   const create = key && !exact && !validateName(query) ? cleanName(query) : undefined;
   return { yours, bank: found, create };
 }
+
+const GROUP_BY_KEY = new Map(EXERCISE_BANK.map((b) => [nameKey(b.name), b.group]));
+
+/** The bank's muscle group for an exercise, if the bank knows it. Cardio the user made up still counts as Cardio. */
+export function groupOf(exercise: Pick<Exercise, 'nameKey' | 'kind'>): MuscleGroup | undefined {
+  return GROUP_BY_KEY.get(exercise.nameKey) ?? (exercise.kind === 'cardio' ? 'Cardio' : undefined);
+}
+
+export interface Similar {
+  group?: MuscleGroup;
+  /** The user's exercises in the same group, A–Z. */
+  yours: Exercise[];
+  /** Bank entries in the same group that the user doesn't have yet, A–Z. */
+  bank: BankEntry[];
+}
+
+/**
+ * Stand-ins for `original`: everything in its muscle group, the user's own
+ * first. `exclude` hides exercises by id (the original is always hidden).
+ * Empty when the bank doesn't know the original's group.
+ */
+export function similarExercises(
+  original: Exercise,
+  exercises: readonly Exercise[],
+  exclude: ReadonlySet<string> = new Set(),
+): Similar {
+  const group = groupOf(original);
+  if (!group) return { yours: [], bank: [] };
+  const owned = new Set(exercises.map((e) => e.nameKey));
+  const yours = exercises
+    .filter((e) => e.id !== original.id && !exclude.has(e.id) && groupOf(e) === group)
+    .sort(byNameKey);
+  const bank = EXERCISE_BANK.filter((b) => b.group === group && !owned.has(nameKey(b.name))).sort(byNameKey);
+  return { group, yours, bank };
+}

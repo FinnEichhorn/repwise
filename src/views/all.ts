@@ -1,23 +1,11 @@
 import { searchBank, type BankEntry } from '../catalog';
-import { DuplicateExerciseError, addExercise } from '../db';
 import { sketchFor, sketchIcon } from '../sketches';
-import { errorMessage, h, toast } from '../dom';
+import { h } from '../dom';
 import { nameKey } from '../names';
 import { go, href } from '../router';
 import { daysContaining } from '../split';
 import type { Exercise } from '../types';
-import { lastSummary, latestByExercise, type AppData, exerciseRow } from './parts';
-
-/** Opens the exercise with this name, creating it first if it's new. */
-async function openOrCreate(name: string): Promise<void> {
-  try {
-    const exercise = await addExercise(name);
-    go({ name: 'exercise', id: exercise.id });
-  } catch (error) {
-    if (error instanceof DuplicateExerciseError) go({ name: 'exercise', id: error.existing.id });
-    else toast(errorMessage(error));
-  }
-}
+import { lastSummary, latestByExercise, openOrCreate, type AppData, exerciseRow } from './parts';
 
 /** Every exercise A–Z with search; typing a new name offers to create it. */
 export function allExercisesList(data: AppData): HTMLElement {

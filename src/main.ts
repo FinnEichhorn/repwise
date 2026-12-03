@@ -29,7 +29,7 @@ function load(route: Route): Promise<View> {
     case 'day':
       return dayView(route.dayId);
     case 'exercise':
-      return exerciseView(route.id, route.dayId);
+      return exerciseView(route.id, route.dayId, route.swapFor);
     case 'new':
       return newExerciseView(route.dayId);
     case 'split':

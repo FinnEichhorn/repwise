@@ -639,6 +639,17 @@ label,
   width: 100%;
 }
 
+/* "Not available? Pick an alternative": a quiet link until it's needed. */
+.alternatives > .link {
+  align-self: flex-start;
+}
+
+/* The stand-in used last time for this exercise: nudge towards sticking with it. */
+.alt-last .exercise-meta {
+  color: var(--accent);
+  font-weight: 500;
+}
+
 /* ---- Exercise: log form ---- */
 
 .date-field input {

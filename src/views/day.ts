@@ -1,7 +1,7 @@
 import { h } from '../dom';
 import { lastTrainedLabel, todayISO } from '../format';
 import { href } from '../router';
-import { exercisesDoneOn, exercisesInDay, lastTrained } from '../split';
+import { doneInDay, exercisesInDay, lastTrained, swapsOn } from '../split';
 import { exerciseRow, lastSummary, latestByExercise, loadAll } from './parts';
 import { exercisePicker } from './split';
 import type { View } from './view';
@@ -24,7 +24,10 @@ export async function dayView(dayId: string): Promise<View> {
   }
 
   const inDay = exercisesInDay(day, exercises);
-  const done = exercisesDoneOn(sessions, todayISO());
+  const today = todayISO();
+  const done = doneInDay(day, sessions, today);
+  const swaps = swapsOn(day, sessions, today);
+  const byId = new Map(exercises.map((e) => [e.id, e]));
   const latest = latestByExercise(sessions);
   const doneCount = inDay.filter((e) => done.has(e.id)).length;
 
@@ -58,13 +61,23 @@ export async function dayView(dayId: string): Promise<View> {
     h(
       'ol',
       { class: 'exercise-list' },
-      ...inDay.map((e, i) =>
-        exerciseRow(e, {
+      ...inDay.map((e, i) => {
+        // Something stood in for it today: show that instead, just for today.
+        const stand = byId.get(swaps.get(e.id) ?? '');
+        if (stand) {
+          return exerciseRow(stand, {
+            route: { name: 'exercise', id: stand.id, dayId: day.id, swapFor: e.id },
+            meta: lastSummary(latest.get(stand.id), settings),
+            extra: `Instead of ${e.name}`,
+            status: { done: true, label: String(i + 1) },
+          });
+        }
+        return exerciseRow(e, {
           route: { name: 'exercise', id: e.id, dayId: day.id },
           meta: lastSummary(latest.get(e.id), settings),
           status: { done: done.has(e.id), label: String(i + 1) },
-        }),
-      ),
+        });
+      }),
     ),
     h('div', { class: 'row-gap' }, addButton, h('a', { class: 'button secondary', href: href({ name: 'splitDay', dayId: day.id }) }, 'Edit day')),
     picker,

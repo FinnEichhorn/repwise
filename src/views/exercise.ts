@@ -23,7 +23,8 @@ import {
 } from '../format';
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
-import { daysContaining, exercisesDoneOn, nextExercise } from '../split';
+import { searchBank, similarExercises, type BankEntry } from '../catalog';
+import { daysContaining, doneInDay, exercisesDoneOn, nextExercise, pastAlternatives } from '../split';
 import {
   bestE1RM,
   cardioDistance,
@@ -42,7 +43,7 @@ import {
 } from '../stats';
 import { isCardio, type Exercise, type Session, type Settings, type SplitDay, type Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
-import { dayChips, loadAll } from './parts';
+import { dayChips, exerciseRow, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
 import type { View } from './view';
 
 const HISTORY_PAGE = 15;
@@ -274,11 +275,20 @@ function historyCard(sessions: Session[], unit: Unit, form: LogForm): HTMLElemen
   );
 }
 
-/** Shown once this exercise is logged today while training a day: where to go next. */
-function nextCard(day: SplitDay, exercise: Exercise, exercises: Exercise[], allSessions: Session[]): HTMLElement | null {
-  const done = exercisesDoneOn(allSessions, todayISO());
+/**
+ * Shown once this exercise is logged today while training a day: where to go
+ * next. `standsFor`: the day's exercise this one replaced, whose place it takes.
+ */
+function nextCard(
+  day: SplitDay,
+  exercise: Exercise,
+  exercises: Exercise[],
+  allSessions: Session[],
+  standsFor?: Exercise,
+): HTMLElement | null {
+  const done = doneInDay(day, allSessions, todayISO());
   if (!done.has(exercise.id)) return null;
-  const nextId = nextExercise(day, exercise.id, done);
+  const nextId = nextExercise(day, standsFor?.id ?? exercise.id, done);
   const next = exercises.find((e) => e.id === nextId);
   return h(
     'section',
@@ -291,6 +301,137 @@ function nextCard(day: SplitDay, exercise: Exercise, exercises: Exercise[], allS
           h('a', { class: 'button secondary', href: href({ name: 'day', dayId: day.id }) }, `Back to ${day.name}`),
         ],
   );
+}
+
+/** On a stand-in: what it replaces today, and a way back to the original. */
+function swapNote(exercise: Exercise, original: Exercise, day: SplitDay): HTMLElement {
+  return h(
+    'section',
+    { class: 'card swap-note', 'aria-label': 'Alternative' },
+    h('p', { class: 'eyebrow' }, `Instead of ${original.name} · ${day.name}`),
+    h(
+      'p',
+      { class: 'muted small' },
+      `Just for today. ${exercise.name} keeps its own weights and reps, and ${original.name} is back next time.`,
+    ),
+    h('a', { class: 'link', href: href({ name: 'exercise', id: original.id, dayId: day.id }) }, `Do ${original.name} after all`),
+  );
+}
+
+/**
+ * "Not available?" on one of the day's exercises: lists stand-ins for today.
+ * Ones used for this exercise before come first, marked, since sticking to
+ * one makes its tracking more useful; then the rest of its muscle group.
+ * Search finds anything else, or makes a new exercise.
+ */
+function alternativesCard(
+  original: Exercise,
+  day: SplitDay,
+  exercises: Exercise[],
+  sessions: Session[],
+  settings: Settings,
+): HTMLElement {
+  const exclude = new Set([original.id, ...day.exerciseIds]);
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const latest = latestByExercise(sessions);
+  const routeFor = (id: string): Route => ({ name: 'exercise', id, dayId: day.id, swapFor: original.id });
+
+  const past = pastAlternatives(original.id, sessions).filter((p) => byId.has(p.exerciseId) && !exclude.has(p.exerciseId));
+  const used = new Map(past.map((p, i) => [p.exerciseId, i === 0 ? 'Used last time' : p.count > 1 ? `Used ${p.count} times` : 'Used before']));
+
+  const yourRow = (e: Exercise): HTMLLIElement => {
+    const label = used.get(e.id);
+    const last = lastSummary(latest.get(e.id), settings);
+    const row = exerciseRow(e, { route: routeFor(e.id), meta: label ? `${label} · ${last}` : last });
+    if (label && e.id === past[0]?.exerciseId) row.classList.add('alt-last');
+    return row;
+  };
+  const bankRow = (entry: BankEntry, tag?: string): HTMLLIElement =>
+    h(
+      'li',
+      null,
+      h(
+        'button',
+        { type: 'button', class: 'exercise-link bank-link', onClick: () => openOrCreate(entry.name, routeFor) },
+        h(
+          'span',
+          { class: 'ex-text' },
+          h('span', { class: 'exercise-name' }, entry.name),
+          h('span', { class: 'exercise-meta' }, tag ? `${tag} · not done yet` : 'Not done yet'),
+        ),
+        sketchIcon(sketchFor(entry.name), 36),
+      ),
+    );
+  const section = (title: string, rows: HTMLLIElement[]): HTMLElement[] =>
+    rows.length ? [h('h3', { class: 'pick-heading' }, title), h('ul', { class: 'exercise-list' }, ...rows)] : [];
+
+  const results = h('div', { class: 'stack' });
+  function render(query: string): void {
+    if (!query.trim()) {
+      const similar = similarExercises(original, exercises, exclude);
+      const parts = [
+        ...section('Used before', past.map((p) => yourRow(byId.get(p.exerciseId)!))),
+        ...section(
+          similar.group ? `Similar · ${similar.group}` : 'Similar',
+          [...similar.yours.filter((e) => !used.has(e.id)).map(yourRow), ...similar.bank.map((b) => bankRow(b))],
+        ),
+      ];
+      results.replaceChildren(
+        ...(parts.length ? parts : [h('p', { class: 'muted small' }, 'Search for the exercise you’ll do instead.')]),
+      );
+      return;
+    }
+    const { yours, bank, create } = searchBank(query, exercises, { exclude });
+    const parts = [
+      ...section('Your exercises', yours.map(yourRow)),
+      ...section('From the bank', bank.map((b) => bankRow(b, b.group))),
+    ];
+    if (create) {
+      parts.push(h('button', { class: 'secondary', type: 'button', onClick: () => openOrCreate(create, routeFor) }, `+ Add “${create}”`));
+    }
+    results.replaceChildren(...(parts.length ? parts : [h('p', { class: 'muted small' }, 'Nothing matches.')]));
+  }
+
+  const search = h('input', {
+    type: 'search',
+    class: 'search',
+    placeholder: 'Search any exercise',
+    'aria-label': 'Search for an alternative',
+    autocomplete: 'off',
+    autocapitalize: 'words',
+    enterkeyhint: 'search',
+    onInput: () => render(search.value),
+    onKeydown: (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      search.blur(); // put the phone keyboard away so the results are visible
+    },
+  });
+  render('');
+
+  const panel = h(
+    'section',
+    { class: 'card stack', 'aria-label': 'Alternatives', hidden: true },
+    h('h2', null, `Instead of ${original.name}`),
+    h('p', { class: 'muted small' }, `Just for today: ${original.name} stays in ${day.name}. What you do instead is tracked on its own.`),
+    search,
+    results,
+  );
+  const toggle = h(
+    'button',
+    {
+      class: 'link',
+      type: 'button',
+      'aria-expanded': 'false',
+      onClick: () => {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      },
+    },
+    'Not available? Pick an alternative',
+  );
+  return h('div', { class: 'stack alternatives' }, toggle, panel);
 }
 
 /** Which days of the split this exercise is part of; changes save straight away. */
@@ -413,8 +554,11 @@ function manageCard(exercise: Exercise, sessionCount: number, back: Route, day: 
   );
 }
 
-/** `dayId`: the day it was opened from, for Back, "Next" and tagging new sessions. */
-export async function exerciseView(id: string, dayId?: string): Promise<View> {
+/**
+ * `dayId`: the day it was opened from, for Back, "Next" and tagging new
+ * sessions. `swapFor`: the day's exercise this one stands in for today.
+ */
+export async function exerciseView(id: string, dayId?: string, swapFor?: string): Promise<View> {
   const { exercises, sessions: allSessions, days, settings } = await loadAll();
   const exercise = exercises.find((e) => e.id === id);
   const day = days.find((d) => d.id === dayId);
@@ -432,12 +576,22 @@ export async function exerciseView(id: string, dayId?: string): Promise<View> {
     };
   }
 
+  // A stand-in only while the original is still in the day and this one isn't.
+  const original =
+    day && swapFor && swapFor !== id && day.exerciseIds.includes(swapFor) && !day.exerciseIds.includes(id)
+      ? exercises.find((e) => e.id === swapFor)
+      : undefined;
+  const offerAlternatives =
+    day && !original && day.exerciseIds.includes(id) && !exercisesDoneOn(allSessions, todayISO()).has(id);
+
   const sessions = allSessions.filter((s) => s.exerciseId === id);
-  const form = logForm(exercise, sessions, settings, day?.id);
+  const form = logForm(exercise, sessions, settings, { dayId: day?.id, swappedFrom: original?.id });
   const body = h(
     'div',
     { class: 'stack' },
-    day && nextCard(day, exercise, exercises, allSessions),
+    day && original && swapNote(exercise, original, day),
+    day && nextCard(day, exercise, exercises, allSessions, original),
+    offerAlternatives && alternativesCard(exercise, day, exercises, allSessions, settings),
     lastTimeCard(exercise, newestFirst(sessions)[0], settings),
     form.el,
     !sessions.length

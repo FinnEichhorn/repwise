@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISE_BANK, MUSCLE_GROUPS, cardioLogForName, kindForName, searchBank, type BankEntry } from '../src/catalog';
+import {
+  EXERCISE_BANK,
+  MUSCLE_GROUPS,
+  cardioLogForName,
+  groupOf,
+  kindForName,
+  searchBank,
+  similarExercises,
+  type BankEntry,
+} from '../src/catalog';
 import { nameKey } from '../src/names';
 import type { Exercise } from '../src/types';
 
@@ -90,5 +99,35 @@ describe('kindForName', () => {
 
   it('finds cardio by searching for it', () => {
     expect(searchBank('cardio', []).bank.map((b) => b.name)).toContain('Stationary bike');
+  });
+});
+
+describe('groupOf', () => {
+  it('finds the bank group by name, and calls made-up cardio Cardio', () => {
+    expect(groupOf(ex('1', 'bench PRESS'))).toBe('Chest');
+    expect(groupOf({ ...ex('2', 'Hill sprints'), kind: 'cardio' })).toBe('Cardio');
+    expect(groupOf(ex('3', 'My weird lift'))).toBeUndefined();
+  });
+});
+
+describe('similarExercises', () => {
+  const bench = ex('b', 'Bench press');
+  const mine = [bench, ex('f', 'Cable fly'), ex('p', 'Push-up'), ex('s', 'Squat'), ex('x', 'My weird lift')];
+
+  it('lists the same muscle group: the user’s own first, then bank ones they don’t have', () => {
+    const similar = similarExercises(bench, mine);
+    expect(similar.group).toBe('Chest');
+    expect(similar.yours.map((e) => e.id)).toEqual(['f', 'p']);
+    expect(similar.bank.map((b) => b.name)).toContain('Dumbbell bench press');
+    expect(similar.bank.map((b) => b.name)).not.toContain('Cable fly');
+    expect(similar.bank.every((b) => b.group === 'Chest')).toBe(true);
+  });
+
+  it('leaves out excluded exercises and never offers the original', () => {
+    expect(similarExercises(bench, mine, new Set(['f'])).yours.map((e) => e.id)).toEqual(['p']);
+  });
+
+  it('is empty when the bank doesn’t know the original', () => {
+    expect(similarExercises(mine[4]!, mine)).toEqual({ yours: [], bank: [] });
   });
 });
