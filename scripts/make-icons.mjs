@@ -2,7 +2,7 @@
 // The mark is a tick (a rep done) whose long arm becomes an upward arrow
 // (getting stronger). No dependencies: a tiny anti-aliased rasteriser plus a
 // minimal PNG encoder. Run with `npm run icons`.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
 // Paper and seal red, matching the app.
@@ -97,24 +97,43 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function png(size) {
-  const rgba = render(size);
-  const raw = Buffer.alloc((size * 4 + 1) * size);
+/** Encodes size×size RGBA pixels as a PNG. opaque drops the alpha channel (the App Store icon must have none). */
+function encode(rgba, size, opaque = false) {
+  const channels = opaque ? 3 : 4;
+  const row = size * channels + 1;
+  const raw = Buffer.alloc(row * size);
   for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0; // filter: none
-    rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+    raw[y * row] = 0; // filter: none
+    for (let x = 0; x < size; x++) {
+      const from = (y * size + x) * 4;
+      rgba.copy(raw, y * row + 1 + x * channels, from, from + channels);
+    }
   }
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr[9] = opaque ? 2 : 6; // RGB or RGBA
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
     chunk('IDAT', deflateSync(raw, { level: 9 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+const png = (size, opaque = false) => encode(render(size), size, opaque);
+
+/** The iOS launch screen: paper, with the mark small in the middle. Shown cropped to fill the screen. */
+function splash(size, markSize) {
+  const rgba = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) rgba.set([...BG, 255], i * 4);
+  const mark = render(markSize);
+  const offset = Math.round((size - markSize) / 2);
+  for (let y = 0; y < markSize; y++) {
+    mark.copy(rgba, ((offset + y) * size + offset) * 4, y * markSize * 4, (y + 1) * markSize * 4);
+  }
+  return encode(rgba, size, true);
 }
 
 const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
@@ -133,3 +152,14 @@ writeFileSync('public/icons/icon-512.png', png(512));
 writeFileSync('public/icons/apple-touch-icon.png', png(180));
 writeFileSync('public/icons/favicon.svg', faviconSvg);
 console.log('Wrote public/icons: icon-192.png, icon-512.png, apple-touch-icon.png, favicon.svg');
+
+// The iOS app (Capacitor), once `npx cap add ios` has made the project.
+const assets = 'ios/App/App/Assets.xcassets';
+if (existsSync(assets)) {
+  writeFileSync(`${assets}/AppIcon.appiconset/AppIcon-512@2x.png`, png(1024, true));
+  const launch = splash(2732, 420);
+  for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
+    writeFileSync(`${assets}/Splash.imageset/${name}`, launch);
+  }
+  console.log(`Wrote ${assets}: app icon and launch screen`);
+}

@@ -72,6 +72,11 @@ describe('parseBackup', () => {
     expect(() => parseBackup(text)).toThrow(BackupFormatError);
   });
 
+  it('asks for an app update when the backup comes from a newer version', () => {
+    const text = JSON.stringify({ ...valid(), version: BACKUP_VERSION + 1 });
+    expect(() => parseBackup(text)).toThrow(/newer version of Repwise\. Update the app/);
+  });
+
   it('restores backups exported under the old app name', () => {
     expect(parse({ ...valid(), app: 'ratchet' }).exercises).toHaveLength(1);
   });

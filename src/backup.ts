@@ -108,6 +108,10 @@ export function parseBackup(text: string): Backup {
   if (!isRecord(data) || (fromApp !== BACKUP_APP && !LEGACY_APP_IDS.includes(fromApp as string))) {
     fail(`This is not a ${APP_NAME} backup file.`);
   }
+  if (typeof data.version === 'number' && data.version > BACKUP_VERSION) {
+    // Exported by a newer copy, e.g. the website when the App Store app hasn't caught up yet.
+    fail(`This backup was made by a newer version of ${APP_NAME}. Update the app, then try again.`);
+  }
   if (!READABLE_VERSIONS.includes(data.version as number)) fail(`Unsupported backup version: ${String(data.version)}.`);
   if (!Array.isArray(data.exercises) || !Array.isArray(data.sessions)) fail('The backup has no exercise or session list.');
 

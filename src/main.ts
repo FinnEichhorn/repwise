@@ -19,6 +19,7 @@ import { helpView } from './views/help';
 import { splitDayView, splitView } from './views/split';
 import { getSettings } from './db';
 import { applyTheme } from './theme';
+import { isNative } from './native';
 import type { View } from './views/view';
 
 const app = document.getElementById('app')!;
@@ -164,7 +165,8 @@ async function setUpServiceWorker(): Promise<void> {
   registration.addEventListener('updatefound', () => watch(registration.installing));
 }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// The iOS app carries its files inside it and updates through the App Store, so it has no service worker.
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative) {
   window.addEventListener('load', () => {
     setUpServiceWorker().catch((error: unknown) => console.warn('Offline mode unavailable:', error));
   });

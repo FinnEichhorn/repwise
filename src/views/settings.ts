@@ -4,6 +4,7 @@ import { exportBackup, getSettings, importBackup, saveSettings } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { fmtNum, formatDate, todayISO } from '../format';
 import { href, rerender } from '../router';
+import { isNative, shareTextFile } from '../native';
 import { isPersisted } from '../storage';
 import { applyTheme, type Theme } from '../theme';
 import { DEFAULT_STEP, type Settings, type Unit } from '../types';
@@ -26,13 +27,18 @@ async function update(change: Partial<Settings>): Promise<void> {
 async function downloadBackup(): Promise<void> {
   try {
     const backup = await exportBackup();
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = h('a', { href: url, download: `${APP_ID}-backup-${todayISO()}.json` });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const json = JSON.stringify(backup, null, 2);
+    const fileName = `${APP_ID}-backup-${todayISO()}.json`;
+    if (isNative) {
+      if (!(await shareTextFile(fileName, json))) return; // closed the share sheet: nothing saved
+    } else {
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const link = h('a', { href: url, download: fileName });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
     await saveSettings({ ...(await getSettings()), lastBackupAt: backup.exportedAt });
     toast(`Exported ${backup.exercises.length} exercises and ${backup.sessions.length} sessions`);
     rerender(true);

@@ -1,4 +1,5 @@
 import { APP_ID } from './brand';
+import { setStatusBar } from './native';
 
 // Light or dark: follows the phone unless the user picked one in Settings.
 // The choice is mirrored in localStorage so index.html can apply it before
@@ -32,4 +33,6 @@ export function applyTheme(theme: Theme): void {
     const forSystem = meta.media.includes('dark') ? 'dark' : 'light';
     meta.content = THEME_COLOR[theme === 'auto' ? forSystem : theme];
   }
+  // In the iOS app the status bar is native: match its text to the page.
+  setStatusBar(theme).catch((error: unknown) => console.warn('Status bar style not set:', error));
 }

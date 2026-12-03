@@ -47,6 +47,27 @@ Installing needs HTTPS, so the easiest route is GitHub Pages (free):
 
 After you push changes, the installed app updates itself the next time you open it. If you're mid-entry, it waits until you change screens.
 
+## iOS app (App Store)
+
+The same build is wrapped as a native iOS app with [Capacitor](https://capacitorjs.com). The Xcode project is in [ios/](ios/), and the settings are in [capacitor.config.ts](capacitor.config.ts). The website works exactly as before. Code that differs between the two checks `isNative` in [src/native.ts](src/native.ts):
+
+- **No service worker** in the app. Its files ship inside it, and updates come through the App Store.
+- **Export backup** opens the share sheet (Save to Files, AirDrop), because the app's web view can't download files.
+- The **status bar** text follows the theme picked in Settings.
+
+The app has its own storage, separate from the website. To move your data over, export a backup on the website and restore it in the app.
+
+To build, on a Mac with Xcode:
+
+```bash
+git pull
+npm ci
+npm run ios        # builds the web app and copies it into ios/
+npx cap open ios   # opens Xcode: pick your team under Signing, then Product → Archive
+```
+
+`npm run icons` also writes the app icon and launch screen into the Xcode project. The app is iPhone only. To ship a new version, raise **Version** (or **Build**) in Xcode before you archive.
+
 ## Your data
 
 - Everything is stored in the browser on that one device. Data isn't synced between phone and laptop.
