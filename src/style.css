@@ -1750,6 +1750,21 @@ details[open] > summary::after {
   border-top: 1px solid var(--ink);
 }
 
+/* History: one folding card per date. */
+.history-summary {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.history-date-card > summary {
+  padding: 4px 0;
+}
+
+.history-date-card[open] > summary {
+  margin-bottom: 4px;
+}
+
 .help-list details {
   border-bottom: 1px solid var(--rule);
 }

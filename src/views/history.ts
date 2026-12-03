@@ -1,5 +1,5 @@
 import { h } from '../dom';
-import { formatDate, formatSession, relativeDay, weekdayDate } from '../format';
+import { daysBetween, formatDate, formatSession, relativeDay, todayISO, weekdayDate } from '../format';
 import { sessionsByDate, type HistoryDate } from '../history';
 import { exerciseRow, loadAll } from './parts';
 import type { View } from './view';
@@ -25,16 +25,25 @@ export async function historyView(): Promise<View> {
     const when = relativeDay(date);
     const dayNames = dayIds.flatMap((id) => dayById.get(id)?.name ?? []);
     const count = `${logged.length} exercise${logged.length === 1 ? '' : 's'}`;
+    // Folded to the date, the days trained and how many exercises; tap for what was done on each.
     return h(
-      'section',
-      { class: 'card history-date-card', 'aria-label': weekdayDate(date) },
+      'details',
+      { class: 'card history-date-card' },
       h(
-        'div',
-        { class: 'row-between' },
-        h('h2', null, weekdayDate(date)),
-        when !== formatDate(date) && h('span', { class: 'muted small' }, when),
+        'summary',
+        null,
+        h(
+          'div',
+          { class: 'history-summary' },
+          h(
+            'div',
+            { class: 'row-between' },
+            h('h2', null, weekdayDate(date)),
+            when !== formatDate(date) && h('span', { class: 'muted small' }, when),
+          ),
+          h('p', { class: 'exercise-meta' }, [...dayNames, count].join(' · ')),
+        ),
       ),
-      h('p', { class: 'exercise-meta' }, [...dayNames, count].join(' · ')),
       h(
         'ul',
         { class: 'exercise-list' },
@@ -62,7 +71,9 @@ export async function historyView(): Promise<View> {
   more.addEventListener('click', showMore);
   showMore();
 
-  const total = `${dates.length} day${dates.length === 1 ? '' : 's'} trained since ${formatDate(dates[dates.length - 1]!.date)}`;
+  // Dates are newest first, so the first is the last day trained.
+  const since = daysBetween(dates[0]!.date, todayISO());
+  const total = `Last trained ${since <= 0 ? 'today' : since === 1 ? 'yesterday' : `${since} days ago`}`;
   return {
     title: 'History',
     back: { name: 'home' },

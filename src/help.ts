@@ -74,7 +74,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: 'History and progress',
     points: [
-      'History on the home screen lists every workout by date, with what you did on each exercise.',
+      'History on the home screen lists every workout by date, with the split days trained and how many exercises. Tap a date to see what you did on each exercise.',
       'Each exercise has a progress chart for top set, estimated one-rep max, volume or total reps, and badges in its history mark your PRs.',
       'To fix a mistake, tap Edit on a past session in an exercise’s history; you can also delete it there.',
     ],
