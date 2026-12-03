@@ -85,6 +85,7 @@ function parseSettings(value: unknown): Settings {
   const settings: Settings = { unit, step };
   if (typeof value.lastBackupAt === 'string') settings.lastBackupAt = value.lastBackupAt;
   if (value.skipSplitSetup === true) settings.skipSplitSetup = true;
+  if (value.seenWelcome === true) settings.seenWelcome = true;
   if (isTheme(value.theme)) settings.theme = value.theme;
   if (isRestLength(value.restSeconds)) settings.restSeconds = value.restSeconds;
   if (isRecord(value.setGoals)) {

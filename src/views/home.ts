@@ -8,6 +8,8 @@ import { exercisesInDay, lastTrained } from '../split';
 import { allExercisesList } from './all';
 import { backupBanner, loadAll, type AppData } from './parts';
 import { daysEditor, savePendingDay } from './split';
+import { shouldWelcome } from '../welcome';
+import { firstWelcome } from './welcome';
 import type { View } from './view';
 
 // The opening screen. With a split: "What are you training today?".
@@ -160,6 +162,7 @@ function noSplitView(data: AppData): View {
 
 export async function homeView(): Promise<View> {
   const data = await loadAll();
+  if (shouldWelcome(data)) return firstWelcome();
   if (settingUp || (!data.days.length && !data.settings.skipSplitSetup)) return setupView(data);
   if (!data.days.length) return noSplitView(data);
   return pickerView(data);

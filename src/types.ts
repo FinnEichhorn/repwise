@@ -111,6 +111,8 @@ export interface Settings {
   theme?: 'light' | 'dark';
   /** Rest timer length in seconds; absent means the rest timer is off. */
   restSeconds?: number;
+  /** The welcome cards were shown on a first open (or skipped). */
+  seenWelcome?: boolean;
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

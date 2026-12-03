@@ -23,6 +23,7 @@ export async function helpView(): Promise<View> {
       { class: 'stack' },
       h('p', { class: 'muted' }, HELP_INTRO),
       h('div', { class: 'help-list' }, ...HELP_TOPICS.map(topic)),
+      h('a', { class: 'text-link center', href: href({ name: 'welcome' }) }, 'Show the introduction again'),
       h('a', { class: 'text-link center', href: href({ name: 'privacy' }) }, 'Privacy'),
     ),
   };

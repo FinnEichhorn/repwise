@@ -48,6 +48,11 @@ describe('parseBackup', () => {
     expect(parse(valid()).settings.theme).toBeUndefined();
   });
 
+  it('keeps whether the welcome was seen', () => {
+    expect(parse({ ...valid(), settings: { unit: 'kg', step: 2.5, seenWelcome: true } }).settings.seenWelcome).toBe(true);
+    expect(parse({ ...valid(), settings: { unit: 'kg', step: 2.5, seenWelcome: 'yes' } }).settings.seenWelcome).toBeUndefined();
+  });
+
   it('keeps the rest timer length and drops a bad one', () => {
     const withRest = (restSeconds: unknown) => parse({ ...valid(), settings: { unit: 'kg', step: 2.5, restSeconds } }).settings.restSeconds;
     expect(withRest(90)).toBe(90);

@@ -17,6 +17,7 @@ export type Route =
   | { name: 'help' }
   /** The privacy policy; its address is the one given to the App Store. */
   | { name: 'privacy' }
+  | { name: 'welcome' }
   /** One day of the split, its exercises in the user's order. */
   | { name: 'day'; dayId: string }
   /**
@@ -47,6 +48,7 @@ export function parseRoute(hash: string): Route {
       if (a === 'weight') return { name: 'weight' };
       if (a === 'help') return { name: 'help' };
       if (a === 'privacy') return { name: 'privacy' };
+      if (a === 'welcome') return { name: 'welcome' };
       if (a === 'new') return { name: 'new' };
       if (a === 'split') return { name: 'split' };
       if (a === 'settings') return { name: 'settings' };
@@ -85,6 +87,8 @@ export function href(route: Route): string {
       return '#/help';
     case 'privacy':
       return '#/privacy';
+    case 'welcome':
+      return '#/welcome';
     case 'day':
       return `#/day/${enc(route.dayId)}`;
     case 'exercise':
