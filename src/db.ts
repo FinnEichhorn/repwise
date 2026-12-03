@@ -1,4 +1,6 @@
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from './backup';
+import { isBodyWeight } from './bodyweight';
+import { isISODate } from './format';
 import { APP_ID, APP_NAME } from './brand';
 import { bankGroupOf, cardioLogForName, isStrengthGroup, kindForName, type MuscleGroup } from './catalog';
 import { newId } from './id';
@@ -6,6 +8,7 @@ import { cleanName, nameKey, validateName } from './names';
 import { sortDays, validateDayName, withMembership } from './split';
 import {
   DEFAULT_SETTINGS,
+  type BodyWeight,
   type CardioLog,
   type Exercise,
   type ExerciseKind,
@@ -17,11 +20,11 @@ import {
 // All data lives in the browser's IndexedDB on this device.
 
 const DB_NAME = APP_ID;
-// v1: exercises, sessions, meta. v2: adds days (the user's split).
-const DB_VERSION = 2;
+// v1: exercises, sessions, meta. v2: adds days (the user's split). v3: adds weights (body weight).
+const DB_VERSION = 3;
 const SETTINGS_KEY = 'settings';
 
-type StoreName = 'exercises' | 'sessions' | 'meta' | 'days';
+type StoreName = 'exercises' | 'sessions' | 'meta' | 'days' | 'weights';
 
 export class DuplicateExerciseError extends Error {
   constructor(readonly existing: Exercise) {
@@ -65,6 +68,8 @@ export function openDb(): Promise<IDBDatabase> {
         const days = db.createObjectStore('days', { keyPath: 'id' });
         days.createIndex('nameKey', 'nameKey', { unique: true });
       }
+      // v3 only adds this store, keyed by date so a day has one weigh-in.
+      if (!db.objectStoreNames.contains('weights')) db.createObjectStore('weights', { keyPath: 'date' });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -459,6 +464,30 @@ export function deleteSession(id: string): Promise<void> {
   });
 }
 
+// ---- Body weight ----
+
+/** Every weigh-in, oldest first. */
+export function listWeights(): Promise<BodyWeight[]> {
+  return withTx(['weights'], 'readonly', (tx) => result(tx.objectStore('weights').getAll() as IDBRequest<BodyWeight[]>));
+}
+
+/** Saves a weigh-in in pounds, replacing any already on that day. */
+export function saveWeight(date: string, lb: number): Promise<BodyWeight> {
+  if (!isISODate(date)) return Promise.reject(new InvalidInputError('Choose a valid date.'));
+  if (!isBodyWeight(lb)) return Promise.reject(new InvalidInputError('Enter a valid weight.'));
+  const entry: BodyWeight = { date, lb, createdAt: new Date().toISOString() };
+  return withTx(['weights'], 'readwrite', (tx) => {
+    tx.objectStore('weights').put(entry);
+    return () => entry;
+  });
+}
+
+export function deleteWeight(date: string): Promise<void> {
+  return withTx(['weights'], 'readwrite', (tx) => {
+    tx.objectStore('weights').delete(date);
+  });
+}
+
 // ---- Settings ----
 
 export function getSettings(): Promise<Settings> {
@@ -477,11 +506,12 @@ export function saveSettings(settings: Settings): Promise<void> {
 // ---- Backup ----
 
 export async function exportBackup(): Promise<Backup> {
-  const [settings, exercises, sessions, days] = await Promise.all([
+  const [settings, exercises, sessions, days, weights] = await Promise.all([
     getSettings(),
     listExercises(),
     listSessions(),
     listDays(),
+    listWeights(),
   ]);
   return {
     app: BACKUP_APP,
@@ -491,21 +521,25 @@ export async function exportBackup(): Promise<Backup> {
     exercises,
     sessions,
     days,
+    weights,
   };
 }
 
 /** Replaces everything with the backup's contents, all or nothing. */
 export function importBackup(backup: Backup): Promise<void> {
-  return withTx(['exercises', 'sessions', 'meta', 'days'], 'readwrite', (tx) => {
+  return withTx(['exercises', 'sessions', 'meta', 'days', 'weights'], 'readwrite', (tx) => {
     const exercises = tx.objectStore('exercises');
     const sessions = tx.objectStore('sessions');
     const days = tx.objectStore('days');
+    const weights = tx.objectStore('weights');
     exercises.clear();
     sessions.clear();
     days.clear();
+    weights.clear();
     for (const exercise of backup.exercises) exercises.add(exercise);
     for (const session of backup.sessions) sessions.add(session);
     for (const day of backup.days) days.add(day);
+    for (const weight of backup.weights) weights.add(weight);
     tx.objectStore('meta').put(backup.settings, SETTINGS_KEY);
   });
 }

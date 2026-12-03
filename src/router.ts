@@ -11,6 +11,8 @@ export type Route =
   | { name: 'history' }
   /** Working sets and reps per muscle group over a time frame. */
   | { name: 'volume' }
+  /** Body weight over time, and a place to log it. */
+  | { name: 'weight' }
   /** How the app works, by topic. */
   | { name: 'help' }
   /** One day of the split, its exercises in the user's order. */
@@ -40,6 +42,7 @@ export function parseRoute(hash: string): Route {
       if (a === 'all') return { name: 'all' };
       if (a === 'history') return { name: 'history' };
       if (a === 'volume') return { name: 'volume' };
+      if (a === 'weight') return { name: 'weight' };
       if (a === 'help') return { name: 'help' };
       if (a === 'new') return { name: 'new' };
       if (a === 'split') return { name: 'split' };
@@ -73,6 +76,8 @@ export function href(route: Route): string {
       return '#/history';
     case 'volume':
       return '#/volume';
+    case 'weight':
+      return '#/weight';
     case 'help':
       return '#/help';
     case 'day':

@@ -89,6 +89,15 @@ export interface SplitDay {
   createdAt: string;
 }
 
+/** One weigh-in. One per day: weighing in again that day replaces it. */
+export interface BodyWeight {
+  /** Local calendar day, YYYY-MM-DD; also the record's key. */
+  date: string;
+  /** Always pounds. */
+  lb: number;
+  createdAt: string;
+}
+
 export interface Settings {
   unit: Unit;
   /** Amount the weight [−]/[+] buttons change by, in the display unit. */

@@ -60,7 +60,7 @@ describe('parseBackup', () => {
   it.each([
     ['not JSON', null],
     ['another app', { ...valid(), app: 'other' }],
-    ['a newer version', { ...valid(), version: 4 }],
+    ['a newer version', { ...valid(), version: 5 }],
     ['duplicate names', { ...valid(), exercises: [...valid().exercises, { ...valid().exercises[0], id: 'e2', name: 'bench press' }] }],
     ['an orphan session', { ...valid(), sessions: [{ ...valid().sessions[0], exerciseId: 'nope' }] }],
     ['a bad date', { ...valid(), sessions: [{ ...valid().sessions[0], date: '2026-13-01' }] }],
@@ -80,6 +80,28 @@ describe('parseBackup', () => {
     const backup = parse(valid());
     expect(backup.version).toBe(BACKUP_VERSION);
     expect(backup.days).toEqual([]);
+    expect(backup.weights).toEqual([]);
+  });
+
+  it('reads weigh-ins from a version 4 file', () => {
+    const weights = [{ date: '2026-12-01', lb: 182.4, createdAt: '2026-12-01T07:00:00.000Z' }];
+    expect(parse({ ...valid(), version: 4, weights }).weights).toEqual(weights);
+  });
+
+  it.each([
+    ['a non-list', 'nope'],
+    ['a bad date', [{ date: '2026-02-30', lb: 180, createdAt: 'x' }]],
+    ['a bad weight', [{ date: '2026-12-01', lb: -1, createdAt: 'x' }]],
+    ['a missing weight', [{ date: '2026-12-01', createdAt: 'x' }]],
+    [
+      'a repeated date',
+      [
+        { date: '2026-12-01', lb: 180, createdAt: 'x' },
+        { date: '2026-12-01', lb: 181, createdAt: 'x' },
+      ],
+    ],
+  ])('rejects weigh-ins with %s', (_label, weights) => {
+    expect(() => parse({ ...valid(), version: 4, weights })).toThrow(BackupFormatError);
   });
 
   it('reads days from a version 2 file, keeping session day links', () => {

@@ -1,3 +1,4 @@
+import { isBodyWeight } from './bodyweight';
 import { isStrengthGroup } from './catalog';
 import { isISODate } from './format';
 import { APP_ID, APP_NAME, LEGACY_APP_IDS } from './brand';
@@ -7,6 +8,7 @@ import { isTheme } from './theme';
 import { isWeeklySetGoal } from './volume';
 import {
   DEFAULT_SETTINGS,
+  type BodyWeight,
   type CardioEntry,
   type Exercise,
   type Session,
@@ -19,10 +21,11 @@ export const BACKUP_APP = APP_ID;
 /**
  * v1: exercises and sessions. v2: adds the user's split days. v3: adds cardio
  * exercises; cardio logged by distance came later as optional fields, which
- * older copies of the app ignore (each part still has its speed).
+ * older copies of the app ignore (each part still has its speed). v4: adds
+ * body-weight weigh-ins, in pounds.
  */
-export const BACKUP_VERSION = 3;
-const READABLE_VERSIONS = [1, 2, 3];
+export const BACKUP_VERSION = 4;
+const READABLE_VERSIONS = [1, 2, 3, 4];
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -32,6 +35,7 @@ export interface Backup {
   exercises: Exercise[];
   sessions: Session[];
   days: SplitDay[];
+  weights: BodyWeight[];
 }
 
 export class BackupFormatError extends Error {
@@ -191,6 +195,21 @@ export function parseBackup(text: string): Backup {
     return session;
   });
 
+  // Weigh-ins (v4+). Older files have none.
+  const rawWeights = data.weights === undefined ? [] : data.weights;
+  if (!Array.isArray(rawWeights)) fail('The backup has an invalid list of weigh-ins.');
+  const weightDates = new Set<string>();
+  const weights: BodyWeight[] = rawWeights.map((raw, i) => {
+    const where = `Weigh-in ${i + 1}`;
+    if (!isRecord(raw)) fail(`${where} is not valid.`);
+    const date = str(raw.date, `${where} date`);
+    if (!isISODate(date)) fail(`${where} has an invalid date.`);
+    if (weightDates.has(date)) fail(`${where} repeats a date.`);
+    weightDates.add(date);
+    if (!isBodyWeight(raw.lb)) fail(`${where} has an invalid weight.`);
+    return { date, lb: raw.lb, createdAt: str(raw.createdAt, `${where} createdAt`) };
+  });
+
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -199,5 +218,6 @@ export function parseBackup(text: string): Backup {
     exercises,
     sessions,
     days,
+    weights,
   };
 }

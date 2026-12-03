@@ -11,6 +11,7 @@ import {
   addExercisesToDay,
   addExercisesToDayByName,
   closeDb,
+  deleteWeight,
   deleteDay,
   deleteExercise,
   deleteSession,
@@ -21,11 +22,13 @@ import {
   listDays,
   listExercises,
   listSessions,
+  listWeights,
   renameDay,
   renameExercise,
   reorderDays,
   saveSession,
   saveSettings,
+  saveWeight,
   setDayExercises,
   setExerciseDays,
   setCardioLog,
@@ -145,6 +148,38 @@ describe('backup', () => {
   });
 });
 
+describe('body weight', () => {
+  it('keeps one weigh-in per day, replacing it when saved again', async () => {
+    await saveWeight('2026-12-01', 182.4);
+    await saveWeight('2026-12-02', 181);
+    await saveWeight('2026-12-01', 183);
+    expect((await listWeights()).map((w) => [w.date, w.lb])).toEqual([
+      ['2026-12-01', 183],
+      ['2026-12-02', 181],
+    ]);
+  });
+
+  it('deletes a weigh-in', async () => {
+    await saveWeight('2026-12-01', 182.4);
+    await deleteWeight('2026-12-01');
+    expect(await listWeights()).toEqual([]);
+  });
+
+  it('refuses a bad date or weight', async () => {
+    await expect(saveWeight('2026-13-01', 180)).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(saveWeight('2026-12-01', 0)).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(saveWeight('2026-12-01', Number.NaN)).rejects.toBeInstanceOf(InvalidInputError);
+  });
+
+  it('goes into backups and comes back, replacing what was there', async () => {
+    await saveWeight('2026-12-01', 182.4);
+    const backup = parseBackup(JSON.stringify(await exportBackup()));
+    await saveWeight('2026-12-02', 181);
+    await importBackup(backup);
+    expect((await listWeights()).map((w) => [w.date, w.lb])).toEqual([['2026-12-01', 182.4]]);
+  });
+});
+
 describe('split days', () => {
   it('adds days in order and refuses duplicate names', async () => {
     const a = await addDay('Chest & Back');
@@ -250,6 +285,7 @@ describe('split days', () => {
     await saveSession({ ...sessionFor(squat.id, 's1'), dayId: day.id });
     await deleteDay(day.id);
     expect(await listDays()).toEqual([]);
+    expect(await listWeights()).toEqual([]);
     expect((await listExercises()).map((e) => e.name)).toEqual(['Squat']);
     expect(await listSessions(squat.id)).toHaveLength(1);
   });

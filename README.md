@@ -13,6 +13,7 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 - **History.** Every workout by date, with the split days trained and what you did on each exercise (Home → History).
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
 - **Volume.** Working sets and reps per muscle group (Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core) for this week, the last 4 weeks or the last 12 weeks, with a weekly average. Each group has a weekly set goal (15 unless you change it under **Edit goals**; 0 turns it off) and a bar that fills toward it. Each exercise counts toward its main group only. Bank exercises know their group; for your own, pick one when you create it or on its page.
+- **Body weight.** Tap **Weight** at the bottom of the home screen to log your weight in pounds, one weigh-in per day, and see it on a chart over the last month, 6 months, year or all time, with the change, lowest and highest. Weigh-ins are in backups.
 - **Cardio too.** Cardio exercises (treadmill, bike, rower and more in the exercise bank, or any exercise you mark as cardio) log time and speed instead of weight and reps. Add a part for a warm-up or a change of speed; distance is worked out for you, and the chart shows distance, time or average speed. For an outdoor run or ride, switch the exercise to **Log by: Distance** and enter time and distance instead; the average speed is worked out from them. Outdoor run, Walk, Cycling, Rowing machine and Swimming from the bank start out logged by distance.
 - **Help.** Home → Help (or Settings) explains every feature, one topic at a time. The text lives in [src/help.ts](src/help.ts): update it along with any feature it describes.
 - **Light or dark.** Follows the phone's setting, or pick Light or Dark under Settings → Appearance.
@@ -64,6 +65,7 @@ After you push changes, the installed app updates itself the next time you open 
 | [src/stats.ts](src/stats.ts) | Pure calculations: volume, Epley 1RM, top set, PR detection, set-by-set comparison |
 | [src/volume.ts](src/volume.ts) | Pure calculations: sets and reps per muscle group over a time frame |
 | [src/plates.ts](src/plates.ts) | Pure calculations: the total for the plates loaded on a bar |
+| [src/bodyweight.ts](src/bodyweight.ts) | Pure calculations: weigh-ins in a time range, parsing a typed weight, the change over a range |
 | [src/help.ts](src/help.ts) | The help screen's text, by topic |
 | [src/theme.ts](src/theme.ts) | Applies the light or dark theme; index.html applies a chosen one before the first paint |
 | [src/format.ts](src/format.ts) | Unit conversion, `3 × 8 @ 60 kg` / `60×8 · 65×6 kg` formatting, dates |

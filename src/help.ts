@@ -81,6 +81,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    title: 'Body weight',
+    points: [
+      'Tap Weight at the bottom of the home screen. Type your weight in pounds and tap Save weight.',
+      'One weigh-in per day: saving again on the same day replaces it. Change the date to add an earlier weigh-in.',
+      'The chart shows your trend over the last month, 6 months, year or all time, with the change, lowest and highest for that range.',
+      'Every weigh-in is listed under the chart, where you can delete one. Weigh-ins are included in backups.',
+    ],
+  },
+  {
     title: 'Your exercises',
     points: [
       'On an exercise’s page you can rename it, change its muscle group, choose which days it’s in, or delete it.',
