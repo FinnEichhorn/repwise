@@ -8,4 +8,6 @@ export interface View {
   /** A small button at the right of the header, e.g. "Done". `name` is what screen readers hear. */
   action?: { label: string; name?: string; route: Route };
   body: Node;
+  /** Runs once the screen is on the page, e.g. to open a dialog. */
+  onShow?: () => void;
 }

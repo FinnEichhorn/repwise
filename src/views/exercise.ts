@@ -24,7 +24,8 @@ import {
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { searchBank, similarExercises, type BankEntry } from '../catalog';
-import { daysContaining, doneInDay, exercisesDoneOn, nextExercise, pastAlternatives } from '../split';
+import { daysContaining, doneInDay, exercisesDoneOn, exercisesInDay, nextExercise, pastAlternatives } from '../split';
+import { claimCelebration } from '../storage';
 import {
   bestE1RM,
   cardioDistance,
@@ -44,6 +45,7 @@ import {
 import { isCardio, type Exercise, type Session, type Settings, type SplitDay, type Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
 import { dayChips, exerciseRow, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
+import { showCelebration } from './celebrate';
 import type { View } from './view';
 
 const HISTORY_PAGE = 15;
@@ -301,6 +303,26 @@ function nextCard(
           h('a', { class: 'button secondary', href: href({ name: 'day', dayId: day.id }) }, `Back to ${day.name}`),
         ],
   );
+}
+
+/**
+ * Once this exercise finishes the whole day, the celebration, the first time
+ * only for that day and date. `standsFor` as in nextCard.
+ */
+function celebrateIfFinished(
+  day: SplitDay,
+  exercise: Exercise,
+  exercises: Exercise[],
+  allSessions: Session[],
+  standsFor?: Exercise,
+): (() => void) | undefined {
+  const today = todayISO();
+  const done = doneInDay(day, allSessions, today);
+  const inDay = exercisesInDay(day, exercises);
+  if (!done.has(standsFor?.id ?? exercise.id) || !inDay.length || !inDay.every((e) => done.has(e.id))) return undefined;
+  return () => {
+    if (claimCelebration(day.id, today)) showCelebration(day, allSessions, today);
+  };
 }
 
 /** On a stand-in: what it replaces today, and a way back to the original. */
@@ -603,5 +625,5 @@ export async function exerciseView(id: string, dayId?: string, swapFor?: string)
     daysCard(exercise, days),
     manageCard(exercise, sessions.length, back, day),
   );
-  return { title: exercise.name, back, body };
+  return { title: exercise.name, back, body, onShow: day && celebrateIfFinished(day, exercise, exercises, allSessions, original) };
 }

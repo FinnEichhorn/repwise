@@ -1,4 +1,5 @@
 import { APP_ID } from './brand';
+import { drawPhrase, markCelebrated, wasCelebrated, type Celebrated, type PhraseDeck } from './celebrate';
 import type { CardioLog, ExerciseKind, Unit } from './types';
 
 // Browser-storage helpers that sit outside the database.
@@ -101,4 +102,43 @@ export function clearDraft(exerciseId: string): void {
   } catch {
     // Ignore, as above.
   }
+}
+
+// ---- Day-done celebration ----
+// Kept on the device like drafts: which days were celebrated today, so the
+// screen shows once, and where the phrase deck is, so phrases don't repeat.
+
+const celebratedKey = `${APP_ID}:celebrated`;
+const phraseDeckKey = `${APP_ID}:phrases`;
+
+function readJSON<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJSON(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked: at worst a celebration shows twice.
+  }
+}
+
+/** True the first time it's asked for a day on a date, and records it; false after that. */
+export function claimCelebration(dayId: string, date: string): boolean {
+  const record = readJSON<Celebrated>(celebratedKey);
+  if (wasCelebrated(record, dayId, date)) return false;
+  writeJSON(celebratedKey, markCelebrated(record, dayId, date));
+  return true;
+}
+
+/** The next phrase from the shuffled deck. */
+export function nextPhrase(): string {
+  const { phrase, deck } = drawPhrase(readJSON<PhraseDeck>(phraseDeckKey));
+  writeJSON(phraseDeckKey, deck);
+  return phrase;
 }

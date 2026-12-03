@@ -92,6 +92,7 @@ async function render(keepScroll: boolean): Promise<void> {
     const target = app.querySelector<HTMLElement>('[data-autofocus]') ?? app.querySelector<HTMLElement>('h1');
     target?.focus({ preventScroll: true });
   }
+  view.onShow?.();
 }
 
 setRenderer(render);
