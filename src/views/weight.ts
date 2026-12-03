@@ -172,7 +172,7 @@ export async function weightView(): Promise<View> {
   showMore();
 
   return {
-    title: 'Weight',
+    title: 'Weight tracker',
     back: { name: 'home' },
     body: h(
       'div',

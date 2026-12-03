@@ -629,6 +629,19 @@ label,
   column-gap: 22px;
 }
 
+/* Home links: two rows on a phone, one line when there's room. */
+.text-link-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .text-link-rows {
+    flex-direction: row;
+    column-gap: 22px;
+  }
+}
+
 .text-link {
   min-height: var(--tap);
   display: flex;
