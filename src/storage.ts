@@ -142,3 +142,18 @@ export function nextPhrase(): string {
   writeJSON(phraseDeckKey, deck);
   return phrase;
 }
+
+// ---- Bar choice for the plate calculator ----
+// Kept per exercise on the device, so a curl can use a lighter bar than a squat.
+
+const barKey = (exerciseId: string) => `${APP_ID}:bar:${exerciseId}`;
+
+/** The bar last chosen for an exercise in `unit`, if it is one of `bars`. */
+export function loadBar(exerciseId: string, unit: Unit, bars: readonly number[]): number | null {
+  const saved = readJSON<{ unit: Unit; bar: number }>(barKey(exerciseId));
+  return saved?.unit === unit && bars.includes(saved.bar) ? saved.bar : null;
+}
+
+export function saveBar(exerciseId: string, unit: Unit, bar: number): void {
+  writeJSON(barKey(exerciseId), { unit, bar });
+}

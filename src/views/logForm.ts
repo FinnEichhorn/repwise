@@ -16,6 +16,7 @@ import {
   todayISO,
 } from '../format';
 import { newId } from '../id';
+import { platePanel } from './plates';
 import { rerender } from '../router';
 import { compareCardio, compareSet, detectPRs, newestFirst, partDistance, round2, speedOver, type PRKind } from '../stats';
 import { clearDraft, loadDraft, requestPersistence, saveDraft, type DraftRow } from '../storage';
@@ -92,6 +93,8 @@ interface RowKind<E> {
   delta(previous: E, current: E): { text: string; trend: Trend };
   /** The session fields to save, converted to the stored units. */
   store(entries: E[]): Pick<Session, 'sets' | 'cardio'>;
+  /** Strength only: offer the plate calculator for the weights typed. */
+  plates?: true;
   /** Strength only: reading and setting the warm-up mark. */
   warmup?: { of(entry: E): boolean; mark(entry: E, on: boolean): E };
 }
@@ -133,7 +136,8 @@ function strengthRows({ unit, step }: Settings): RowKind<SetEntry> {
       { head: 'Reps', placeholder: 'reps', inputmode: 'numeric', label: 'reps', stepLabel: 'reps', bump: numberBump(1) },
     ],
     noun: 'set',
-    hint: 'Tap ✓ after each set to tick it off. Tap a set’s number to mark it as a warm-up.',
+    hint: 'Tap ✓ after each set to tick it off. Tap a set’s number to mark it as a warm-up. Swipe a set left to delete it.',
+    plates: true,
     notePlaceholder: 'Note (optional), e.g. seat 4, felt easy',
     entries: (session) => displaySets(session.sets, unit),
     values: (s) => [plain(s.weight), String(s.reps)],
@@ -340,6 +344,21 @@ function buildForm<E>(
     value: note,
   });
   const error = h('p', { class: 'error', role: 'alert' });
+  /** The row "Put in set" fills: the first one not ticked yet, or the last. */
+  const plateTarget = () => {
+    const i = rows.findIndex((r) => !r.done);
+    return i === -1 ? rows.length - 1 : i;
+  };
+  const plates = kind.plates
+    ? platePanel(exercise.id, unit, (weight) => {
+        const i = plateTarget();
+        rows[i]!.values[0] = plain(weight);
+        error.textContent = '';
+        renderRows();
+        persistDraft();
+      })
+    : null;
+  const updatePlates = () => plates?.update(plateTarget() + 1);
   const saveButton = h('button', { class: 'primary', type: 'submit' }, 'Save session');
   const cancelButton = h('button', { class: 'secondary', type: 'button', hidden: true }, 'Cancel edit');
 
@@ -426,6 +445,7 @@ function buildForm<E>(
     const changed = () => {
       error.textContent = '';
       updateDelta();
+      updatePlates();
       persistDraft();
     };
 
@@ -482,6 +502,7 @@ function buildForm<E>(
           row.done = !row.done;
           done.setAttribute('aria-pressed', String(row.done));
           updateHint();
+          updatePlates();
           persistDraft();
         },
       },
@@ -566,6 +587,7 @@ function buildForm<E>(
     inputs = [];
     list.replaceChildren(...rows.map((_, i) => rowEl(i)));
     updateHint();
+    updatePlates();
     removeButton.disabled = rows.length < 2;
     addButton.disabled = rows.length >= MAX_SETS;
   }
@@ -714,6 +736,7 @@ function buildForm<E>(
     hint,
     list,
     h('div', { class: 'row-gap' }, addButton, removeButton),
+    plates?.el,
     noteInput,
     error,
     h('div', { class: 'row-gap' }, cancelButton, saveButton),

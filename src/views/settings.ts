@@ -3,7 +3,7 @@ import { APP_ID, APP_NAME } from '../brand';
 import { exportBackup, getSettings, importBackup, saveSettings } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { fmtNum, formatDate, todayISO } from '../format';
-import { rerender } from '../router';
+import { href, rerender } from '../router';
 import { isPersisted } from '../storage';
 import { DEFAULT_STEP, type Settings, type Unit } from '../types';
 import type { View } from './view';
@@ -136,6 +136,7 @@ export async function settingsView(): Promise<View> {
       fileInput,
     ),
     h('section', { class: 'card stack' }, h('h2', null, 'Storage'), h('p', { class: 'muted' }, storageText)),
+    h('a', { class: 'text-link center', href: href({ name: 'help' }) }, `How ${APP_NAME} works`),
     h('p', { class: 'muted center' }, `${APP_NAME} ${__APP_VERSION__}`),
   );
 

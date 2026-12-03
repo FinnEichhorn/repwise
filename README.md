@@ -9,10 +9,12 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 - **Last time, front and centre.** Opening an exercise shows exactly what you did in your previous session.
 - **Different weight per set.** Each set is its own row (weight and reps) with −/+ buttons. The form starts pre-filled with last session's sets, and each row shows how it compares with the same set last time.
 - **Warm-up sets.** Tap a set's number to mark it as a warm-up (it shows **W**). Warm-ups are kept and pre-filled next time, but left out of the charts, PRs and volume, and they're compared with last time's warm-ups only.
+- **Plate calculator.** Under the sets of a strength exercise, open **Plates per side** and tap the plates on one side (say a 45 and a 35) to see the total and put it in a set. Pick a 45 lb (20 kg) bar or **No bar** for plate-loaded machines; each exercise remembers its choice.
 - **History.** Every workout by date, with the split days trained and what you did on each exercise (Home → History).
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
 - **Volume.** Working sets and reps per muscle group (Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core) for this week, the last 4 weeks or the last 12 weeks, with a weekly average. Each group has a weekly set goal (15 unless you change it under **Edit goals**; 0 turns it off) and a bar that fills toward it. Each exercise counts toward its main group only. Bank exercises know their group; for your own, pick one when you create it or on its page.
 - **Cardio too.** Cardio exercises (treadmill, bike, rower and more in the exercise bank, or any exercise you mark as cardio) log time and speed instead of weight and reps. Add a part for a warm-up or a change of speed; distance is worked out for you, and the chart shows distance, time or average speed. For an outdoor run or ride, switch the exercise to **Log by: Distance** and enter time and distance instead; the average speed is worked out from them. Outdoor run, Walk, Cycling, Rowing machine and Swimming from the bank start out logged by distance.
+- **Help.** Home → Help (or Settings) explains every feature, one topic at a time. The text lives in [src/help.ts](src/help.ts): update it along with any feature it describes.
 - **Works offline** once it's been opened, and installs to your phone's home screen like an app.
 - **Private.** Your data stays on your device (IndexedDB). There are no accounts and no server. Export a backup file from Settings now and then.
 
@@ -60,6 +62,8 @@ After you push changes, the installed app updates itself the next time you open 
 | [src/split.ts](src/split.ts) | Pure split logic: day order, moving items, exercises per day, done today, next exercise, last trained |
 | [src/stats.ts](src/stats.ts) | Pure calculations: volume, Epley 1RM, top set, PR detection, set-by-set comparison |
 | [src/volume.ts](src/volume.ts) | Pure calculations: sets and reps per muscle group over a time frame |
+| [src/plates.ts](src/plates.ts) | Pure calculations: the total for the plates loaded on a bar |
+| [src/help.ts](src/help.ts) | The help screen's text, by topic |
 | [src/format.ts](src/format.ts) | Unit conversion, `3 × 8 @ 60 kg` / `60×8 · 65×6 kg` formatting, dates |
 | [src/db.ts](src/db.ts) | IndexedDB storage: exercises, sessions, split days, settings, backup import/export. v2 added the days store; upgrading from v1 keeps all data. |
 | [src/backup.ts](src/backup.ts) | Strict validation of backup files before anything is replaced |

@@ -14,6 +14,7 @@ import { volumeView } from './views/volume';
 import { homeView } from './views/home';
 import { newExerciseView } from './views/newExercise';
 import { settingsView } from './views/settings';
+import { helpView } from './views/help';
 import { splitDayView, splitView } from './views/split';
 import type { View } from './views/view';
 
@@ -29,6 +30,8 @@ function load(route: Route): Promise<View> {
       return historyView();
     case 'volume':
       return volumeView();
+    case 'help':
+      return helpView();
     case 'day':
       return dayView(route.dayId);
     case 'exercise':

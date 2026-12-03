@@ -1401,3 +1401,113 @@ a.edit-main {
 .goal-stepper .step:disabled {
   opacity: 0.3;
 }
+
+/* Folding sections: the plate calculator and the help screen. */
+details > summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::after {
+  content: '+';
+  color: var(--muted);
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+details[open] > summary::after {
+  content: '−';
+}
+
+.plates {
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.plates > .stack {
+  padding-bottom: 12px;
+}
+
+.help-list {
+  border-top: 1px solid var(--ink);
+}
+
+.help-list details {
+  border-bottom: 1px solid var(--rule);
+}
+
+.help-list details > :not(summary) {
+  margin: 0 0 14px;
+}
+
+.help-list ul {
+  padding-left: 1.1em;
+}
+
+.help-list li + li {
+  margin-top: 6px;
+}
+
+.text-link.center {
+  justify-content: center;
+}
+
+/* Tap-to-load plates: one button per plate, and the plates loaded so far. */
+.plate-builder {
+  display: grid;
+  gap: 10px;
+}
+
+.plate-row,
+.plate-loaded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 36px;
+  align-items: center;
+}
+
+.plate {
+  min-width: 44px;
+  min-height: var(--tap);
+  padding: 0 8px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.plate:active {
+  background: var(--paper-2);
+}
+
+.plate:disabled {
+  opacity: 0.3;
+}
+
+.plate.is-on {
+  min-width: 36px;
+  min-height: 36px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+}
+
+.plate-total {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

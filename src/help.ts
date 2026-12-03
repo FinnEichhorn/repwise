@@ -1,0 +1,106 @@
+import { APP_NAME } from './brand';
+
+// The help screen's text, by topic. Kept apart from the view so it's easy to
+// keep in step with the app: when a feature changes, change its topic here too.
+
+export interface HelpTopic {
+  title: string;
+  /** A sentence of context before the points, if the topic needs one. */
+  intro?: string;
+  points: string[];
+}
+
+export const HELP_INTRO = `${APP_NAME} shows you what you did last time, so you can do a little more today. Tap a topic to read about it.`;
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    title: 'Getting started',
+    points: [
+      'Set up your split: the days you train, like “Push”, “Pull” and “Legs”, or “Upper A”. Then put exercises into each day, from the exercise bank or your own.',
+      'An exercise can be in several days, and each day keeps its own order. Change days and their order any time with Edit split on the home screen.',
+      'Rather not use a split? Choose “Skip: just list all my exercises” and the home screen lists every exercise instead.',
+    ],
+  },
+  {
+    title: 'Logging a workout',
+    points: [
+      'On the home screen, pick the day you’re training. Its exercises are listed in your order and get ticked off as you log them.',
+      'Open an exercise to see Last time: exactly what you did in your previous session.',
+      'The form starts with last session’s sets filled in. Change the weight and reps with the − and + buttons, or type them. How much − and + change the weight is set in Settings.',
+      'Each set shows how it compares with the same set last time, so you can see at a glance whether you went up.',
+      'Tap ✓ after each set, then Save session. After saving, Next exercise takes you to the next one in the day.',
+      'Your sets are kept while you type, so locking your phone between sets never loses them.',
+      'Logging a past workout? Change the date at the top of the form before saving.',
+    ],
+  },
+  {
+    title: 'Sets and warm-ups',
+    points: [
+      'Tap a set’s number to mark it as a warm-up; it shows W. Warm-ups are kept and filled in next time, but left out of charts, PRs and volume.',
+      'Swipe a set to the left to delete it. + Add set copies the last set; − Remove last takes one away.',
+      'Each set can have its own weight, so pyramids and drop sets work as you’d expect.',
+    ],
+  },
+  {
+    title: 'Plate calculator',
+    points: [
+      'Under the sets of a strength exercise, open Plates per side.',
+      'Tap the plates you’ve put on one side, like a 45 and a 35, to see the total. Tap a plate again in the loaded row to take it off. Put in set fills the total into the first set you haven’t ticked.',
+      'Choose a bar or No bar for plate-loaded machines, where only the plates count. Each exercise remembers its choice.',
+    ],
+  },
+  {
+    title: 'Can’t do an exercise today?',
+    points: [
+      'On an exercise in a day, tap “Not available? Pick an alternative” and choose what you’ll do instead. It counts for today only; your day stays the same.',
+    ],
+  },
+  {
+    title: 'Cardio',
+    points: [
+      'Cardio exercises log time and speed instead of weight and reps. Add a part for a warm-up or a change of speed; the distance is worked out for you.',
+      'For an outdoor run or ride, switch the exercise to Log by: Distance and enter time and distance; the average speed is worked out from them.',
+      'Any exercise can be switched between strength and cardio on its page.',
+    ],
+  },
+  {
+    title: 'History and progress',
+    points: [
+      'History on the home screen lists every workout by date, with what you did on each exercise.',
+      'Each exercise has a progress chart for top set, estimated one-rep max, volume or total reps, and badges in its history mark your PRs.',
+      'To fix a mistake, tap Edit on a past session in an exercise’s history; you can also delete it there.',
+    ],
+  },
+  {
+    title: 'Volume and set goals',
+    points: [
+      'Volume shows your working sets and reps per muscle group for this week, the last 4 weeks or the last 12 weeks.',
+      'Each muscle group has a weekly set goal, 15 to start with, and a bar that fills toward it. Tap Edit goals to change them; 0 turns a goal off.',
+      'Each exercise counts toward its main muscle group. Warm-ups and cardio aren’t counted.',
+      'For your own exercises, pick a muscle group when you create them or on their page, so they count too.',
+    ],
+  },
+  {
+    title: 'Your exercises',
+    points: [
+      'On an exercise’s page you can rename it, change its muscle group, choose which days it’s in, or delete it.',
+      'To add a new exercise, type its name. If it’s one the app knows, its muscle group (and cardio, for things like a rowing machine) is filled in for you.',
+    ],
+  },
+  {
+    title: 'Your data and backups',
+    intro: `Everything you log stays on this phone. There are no accounts and nothing is sent anywhere.`,
+    points: [
+      'Because it lives only on this phone, export a backup now and then: Settings → Export backup. Keep the file somewhere safe, like your cloud drive or email.',
+      'Restore from backup in Settings replaces what’s on the phone with the backup, for example on a new phone.',
+      'Kilograms or pounds: switch in Settings. Everything is converted for display; nothing you logged is changed.',
+    ],
+  },
+  {
+    title: 'Installing and offline use',
+    points: [
+      'Add the app to your home screen to use it like any other app. On iPhone: tap Share in Safari, then Add to Home Screen. On Android: open the browser menu and tap Install app or Add to Home screen.',
+      'Once opened, it works without an internet connection, which helps in gyms with bad signal.',
+    ],
+  },
+];
