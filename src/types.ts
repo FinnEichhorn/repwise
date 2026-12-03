@@ -109,6 +109,8 @@ export interface Settings {
   setGoals?: Partial<Record<MuscleGroup, number>>;
   /** Light or dark chosen in Settings; absent follows the phone. */
   theme?: 'light' | 'dark';
+  /** Rest timer length in seconds; absent means the rest timer is off. */
+  restSeconds?: number;
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

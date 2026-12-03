@@ -1377,6 +1377,253 @@ a.edit-main {
   z-index: 10;
 }
 
+/* Rest timer bar: pinned to the bottom while a rest runs, across screens.
+   A paper card with the seal (休, "rest") and a split-flap clock in ink;
+   when the rest is over the tiles turn seal red and the seal stamps again. */
+.rest-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(calc(100vw - 24px), 516px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  z-index: 9;
+}
+
+.rest-mark {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.rest-seal {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-6deg);
+}
+
+.rest-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.rest-bar.done .rest-label {
+  color: var(--accent);
+}
+
+.rest-bar.done .rest-seal {
+  animation: rest-stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes rest-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-5deg);
+  }
+  100% {
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+/* The split-flap clock. */
+.flip-clock {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.flip {
+  --flip-h: 56px;
+  --flip-top: color-mix(in srgb, var(--ink) 90%, var(--paper));
+  --flip-bottom: var(--ink);
+  position: relative;
+  width: 38px;
+  height: var(--flip-h);
+  perspective: 160px;
+  font-family: var(--serif);
+  font-size: 2.3rem;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--flip-bottom);
+  backface-visibility: hidden;
+}
+
+.flip-top,
+.flip-flap-top {
+  top: 0;
+  border-radius: 3px 3px 0 0;
+  transform-origin: bottom;
+  background: var(--flip-top);
+}
+
+.flip-bottom,
+.flip-flap-bottom {
+  bottom: 0;
+  border-radius: 0 0 3px 3px;
+  transform-origin: top;
+}
+
+.flip-digit {
+  display: block;
+  height: var(--flip-h);
+  line-height: var(--flip-h);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.flip-bottom .flip-digit,
+.flip-flap-bottom .flip-digit {
+  margin-top: calc(var(--flip-h) / -2);
+}
+
+/* The split between the two halves: a thin dark gap, as on a real flip clock. */
+.flip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: color-mix(in srgb, var(--flip-bottom) 55%, #000000);
+  z-index: 3;
+}
+
+.flip-flap-top,
+.flip-flap-bottom {
+  display: none;
+  z-index: 2;
+}
+
+.flipping .flip-flap-top {
+  display: block;
+  animation: flip-fall 0.22s ease-in forwards;
+}
+
+.flipping .flip-flap-bottom {
+  display: block;
+  animation: flip-land 0.22s ease-out 0.22s both;
+}
+
+@keyframes flip-fall {
+  from {
+    transform: rotateX(0deg);
+  }
+  to {
+    transform: rotateX(-90deg);
+    filter: brightness(1.4);
+  }
+}
+
+@keyframes flip-land {
+  from {
+    transform: rotateX(90deg);
+    filter: brightness(0.7);
+  }
+  to {
+    transform: rotateX(0deg);
+  }
+}
+
+.flip-colon {
+  display: grid;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.flip-colon i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.rest-bar.done .flip {
+  --flip-top: color-mix(in srgb, var(--accent) 88%, #ffffff);
+  --flip-bottom: var(--accent);
+}
+
+.rest-bar.done .flip {
+  color: var(--accent-ink);
+}
+
+.rest-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.rest-btn {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 8px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-btn:active {
+  background: var(--paper-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flipping .flip-flap-top,
+  .flipping .flip-flap-bottom {
+    display: none;
+  }
+
+  .rest-bar.done .rest-seal {
+    animation: none;
+  }
+}
+
+/* Room for the bar: the page can scroll past it, and toasts sit above it. */
+body.resting #app {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+
+body.resting #toast {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
 #toast.show {
   opacity: 1;
   transform: translate(-50%, 0);

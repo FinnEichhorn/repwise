@@ -32,6 +32,64 @@ export async function shareTextFile(fileName: string, text: string): Promise<boo
   }
 }
 
+// ---- Rest timer ----
+// In the app, the end of a rest is also a local notification, so it reaches
+// you with the phone locked. It's hidden while the app is open, where the
+// timer bar shows it instead. On the website the bar is all there is.
+
+const REST_NOTIFICATION_ID = 1;
+
+/** Asks once for permission to notify. True if allowed (always false on the website). */
+export async function allowRestAlerts(): Promise<boolean> {
+  if (!isNative) return false;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  const { display } = await LocalNotifications.requestPermissions();
+  return display === 'granted';
+}
+
+/** Whether the app may notify: null on the website, where it doesn't apply. */
+export async function restAlertsAllowed(): Promise<boolean | null> {
+  if (!isNative) return null;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  const { display } = await LocalNotifications.checkPermissions();
+  return display === 'granted';
+}
+
+/** Replaces any pending rest alert with one at `at`. */
+export async function scheduleRestAlert(at: Date): Promise<void> {
+  if (!isNative) return;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
+  await LocalNotifications.schedule({
+    notifications: [
+      {
+        id: REST_NOTIFICATION_ID,
+        title: 'Rest over',
+        body: 'Time for your next set.',
+        schedule: { at },
+        sound: 'default',
+        foreground: false,
+      },
+    ],
+  });
+}
+
+export async function cancelRestAlert(): Promise<void> {
+  if (!isNative) return;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
+}
+
+/** A short buzz when a rest ends: haptics in the app, vibration where the browser has it. */
+export async function buzz(): Promise<void> {
+  if (isNative) {
+    const { Haptics, NotificationType } = await import('@capacitor/haptics');
+    await Haptics.notification({ type: NotificationType.Success });
+  } else {
+    navigator.vibrate?.([200, 100, 200]);
+  }
+}
+
 /** Dark or light status-bar text to suit the page; 'auto' follows the phone. */
 export async function setStatusBar(theme: 'auto' | 'light' | 'dark'): Promise<void> {
   if (!isNative) return;

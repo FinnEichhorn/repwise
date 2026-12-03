@@ -30,6 +30,12 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     ],
   },
   {
+    title: 'Notifications',
+    paragraphs: [
+      `If you turn on the rest timer, the iPhone app asks to send you notifications, so it can tell you when a rest is over. They are set up on your phone by the app itself. Nothing is sent to us or through any server, and you can turn them off at any time in the iPhone’s Settings.`,
+    ],
+  },
+  {
     title: 'No tracking',
     paragraphs: [
       `${APP_NAME} has no ads, analytics or tracking, and contains no third-party code that collects data. It doesn’t use your location, contacts, camera or health data. Because nothing is tracked, browser “Do Not Track” signals don’t change anything.`,

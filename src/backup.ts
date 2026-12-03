@@ -4,6 +4,7 @@ import { isISODate } from './format';
 import { APP_ID, APP_NAME, LEGACY_APP_IDS } from './brand';
 import { cleanName, nameKey, validateName } from './names';
 import { validateDayName } from './split';
+import { isRestLength } from './rest';
 import { isTheme } from './theme';
 import { isWeeklySetGoal } from './volume';
 import {
@@ -85,6 +86,7 @@ function parseSettings(value: unknown): Settings {
   if (typeof value.lastBackupAt === 'string') settings.lastBackupAt = value.lastBackupAt;
   if (value.skipSplitSetup === true) settings.skipSplitSetup = true;
   if (isTheme(value.theme)) settings.theme = value.theme;
+  if (isRestLength(value.restSeconds)) settings.restSeconds = value.restSeconds;
   if (isRecord(value.setGoals)) {
     const goals = Object.entries(value.setGoals).filter(([group, goal]) => isStrengthGroup(group) && isWeeklySetGoal(goal));
     if (goals.length) settings.setGoals = Object.fromEntries(goals);

@@ -21,6 +21,7 @@ import { splitDayView, splitView } from './views/split';
 import { getSettings } from './db';
 import { applyTheme } from './theme';
 import { isNative } from './native';
+import { resumeRest } from './views/restTimer';
 import type { View } from './views/view';
 
 const app = document.getElementById('app')!;
@@ -174,6 +175,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative) {
     setUpServiceWorker().catch((error: unknown) => console.warn('Offline mode unavailable:', error));
   });
 }
+
+resumeRest();
 
 // index.html applied the remembered theme before the first paint; this
 // catches up if that copy is missing or stale (cleared storage, a restore).

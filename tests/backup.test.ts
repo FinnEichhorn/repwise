@@ -48,6 +48,14 @@ describe('parseBackup', () => {
     expect(parse(valid()).settings.theme).toBeUndefined();
   });
 
+  it('keeps the rest timer length and drops a bad one', () => {
+    const withRest = (restSeconds: unknown) => parse({ ...valid(), settings: { unit: 'kg', step: 2.5, restSeconds } }).settings.restSeconds;
+    expect(withRest(90)).toBe(90);
+    expect(withRest(-5)).toBeUndefined();
+    expect(withRest('90')).toBeUndefined();
+    expect(parse(valid()).settings.restSeconds).toBeUndefined();
+  });
+
   it('keeps valid weekly set goals and drops the rest', () => {
     const goals = { Chest: 12, Calves: 0, Back: 41, Quads: 2.5, Cardio: 10, Wings: 5 };
     const data = { ...valid(), settings: { unit: 'kg', step: 2.5, setGoals: goals } };

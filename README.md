@@ -9,6 +9,7 @@ A progressive overload tracker for the gym. Pick the day of your split you're tr
 - **Last time, front and centre.** Opening an exercise shows exactly what you did in your previous session.
 - **Different weight per set.** Each set is its own row (weight and reps) with −/+ buttons. The form starts pre-filled with last session's sets, and each row shows how it compares with the same set last time.
 - **Warm-up sets.** Tap a set's number to mark it as a warm-up (it shows **W**). Warm-ups are kept and pre-filled next time, but left out of the charts, PRs and volume, and they're compared with last time's warm-ups only.
+- **Rest timer (optional).** Off unless you turn it on under Settings → Rest timer and pick a rest length. Then ticking a strength set done starts a countdown bar at the bottom (−15s, +15s, Skip) that keeps running across screens. In the iOS app a notification tells you when the rest is over with the phone locked. On the website it only shows while the app is open.
 - **Plate calculator.** Under the sets of a strength exercise, open **Plates per side** and tap the plates on one side (say a 45 and a 35) to see the total and put it in a set. Pick a 45 lb (20 kg) bar or **No bar** for plate-loaded machines; each exercise remembers its choice.
 - **History.** Every workout by date, with the split days trained and what you did on each exercise (Home → History).
 - **Progress.** A chart per exercise for top set, estimated 1RM, volume or total reps, plus PR badges in the history.
@@ -54,6 +55,7 @@ The same build is wrapped as a native iOS app with [Capacitor](https://capacitor
 - **No service worker** in the app. Its files ship inside it, and updates come through the App Store.
 - **Export backup** opens the share sheet (Save to Files, AirDrop), because the app's web view can't download files.
 - The **status bar** text follows the theme picked in Settings.
+- The **rest timer** schedules a local notification for the end of each rest and buzzes with haptics (plugins `@capacitor/local-notifications` and `@capacitor/haptics`).
 
 The app has its own storage, separate from the website. To move your data over, export a backup on the website and restore it in the app.
 

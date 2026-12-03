@@ -17,6 +17,7 @@ import {
 } from '../format';
 import { newId } from '../id';
 import { platePanel } from './plates';
+import { startRest } from './restTimer';
 import { rerender } from '../router';
 import { compareCardio, compareSet, detectPRs, newestFirst, partDistance, round2, speedOver, type PRKind } from '../stats';
 import { clearDraft, loadDraft, requestPersistence, saveDraft, type DraftRow } from '../storage';
@@ -501,6 +502,8 @@ function buildForm<E>(
         onClick: () => {
           row.done = !row.done;
           done.setAttribute('aria-pressed', String(row.done));
+          // The optional rest timer: only for strength sets being logged now, not a past session being fixed.
+          if (row.done && settings.restSeconds && !isCardio(exercise) && !editing) startRest(settings.restSeconds);
           updateHint();
           updatePlates();
           persistDraft();

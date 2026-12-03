@@ -42,6 +42,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    title: 'Rest timer',
+    points: [
+      'The rest timer is off unless you want it. Turn it on in Settings → Rest timer and pick how long you rest between sets.',
+      'Once it’s on, ticking a set done starts a countdown at the bottom of the screen. −15s and +15s change it, and Skip ends it. Ticking the next set starts it over, and it keeps running when you move on to the next exercise.',
+      'In the iPhone app, a notification tells you when the rest is over if the phone is locked. On the website the countdown only shows while the app is open.',
+    ],
+  },
+  {
     title: 'Plate calculator',
     points: [
       'Under the sets of a strength exercise, open Plates per side.',
