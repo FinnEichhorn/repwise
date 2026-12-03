@@ -17,6 +17,64 @@
   <body>
     <div id="app"></div>
     <noscript>Repwise needs JavaScript turned on.</noscript>
+    <script>
+      // Startup safety net, kept apart from the app's own code so it still
+      // runs when that code fails to load. If nothing is on screen after a
+      // few seconds, it says why instead of leaving a blank page, and offers
+      // to clear the offline copy. Workouts are kept: they live elsewhere.
+      (function () {
+        var problems = [];
+        window.addEventListener(
+          'error',
+          function (e) {
+            var src = e.target && (e.target.src || e.target.href);
+            problems.push(src ? 'Couldn’t load ' + src : e.message || 'Unknown error');
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (e) {
+          problems.push(String((e.reason && e.reason.message) || e.reason));
+        });
+        function resetOfflineCopy() {
+          var sw = navigator.serviceWorker;
+          var unregister = sw
+            ? sw.getRegistrations().then(function (rs) {
+                return Promise.all(rs.map(function (r) { return r.unregister(); }));
+              })
+            : Promise.resolve();
+          unregister
+            .then(function () {
+              return window.caches ? caches.keys() : [];
+            })
+            .then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            })
+            .catch(function () {})
+            .then(function () { location.reload(); });
+        }
+        setTimeout(function () {
+          var app = document.getElementById('app');
+          if (!app || app.childElementCount) return;
+          var box = document.createElement('div');
+          box.style.cssText = 'padding:24px;font:16px/1.5 system-ui,sans-serif;color:#1b1a18;background:#f3efe6;min-height:100vh';
+          var title = document.createElement('h1');
+          title.textContent = 'Repwise didn’t start';
+          var detail = document.createElement('p');
+          detail.textContent = problems.length
+            ? problems.join(' · ')
+            : 'No error was reported: it may still be loading, or its storage isn’t answering.';
+          var reset = document.createElement('button');
+          reset.type = 'button';
+          reset.textContent = 'Reset offline copy and reload';
+          reset.style.cssText = 'font:inherit;min-height:44px;padding:0 16px;margin:8px 0;border:1px solid #1b1a18;background:#1b1a18;color:#f3efe6';
+          reset.onclick = resetOfflineCopy;
+          var note = document.createElement('p');
+          note.textContent = 'Your logged workouts are kept.';
+          box.append(title, detail, reset, note);
+          app.append(box);
+        }, 6000);
+      })();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
