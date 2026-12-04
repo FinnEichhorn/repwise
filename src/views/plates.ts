@@ -1,4 +1,4 @@
-import { h } from '../dom';
+import { clearOnFocus, h } from '../dom';
 import { fmtNum, parseNumber } from '../format';
 import { BARS, DEFAULT_BAR, MAX_PLATES_PER_SIDE, PLATES, totalFor } from '../plates';
 import { loadBar, saveBar, type BarChoice } from '../storage';
@@ -58,6 +58,7 @@ export function platePanel(exerciseId: string, unit: Unit, use: (weight: number)
     placeholder: unit,
     value: choice.custom !== null ? fmtNum(choice.custom) : '',
   });
+  clearOnFocus(customInput);
   customInput.addEventListener('input', () => {
     const n = parseNumber(customInput.value);
     choose({ bar: n ?? 0, isCustom: true, custom: n });

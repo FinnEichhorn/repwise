@@ -71,3 +71,34 @@ export function toast(message: string): void {
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** The parts of an input box clearOnFocus needs, so it can be tested without a DOM. */
+type ClearableInput = Pick<HTMLInputElement, 'value' | 'placeholder' | 'addEventListener'>;
+
+/**
+ * Tapping the box empties it, so a new value can be typed without deleting the
+ * old one. The old value shows faintly as the placeholder meanwhile, and comes
+ * back if the box is left without typing anything.
+ */
+export function clearOnFocus(input: ClearableInput): void {
+  let kept = '';
+  let placeholder = '';
+  let typed = false;
+  input.addEventListener('focus', () => {
+    kept = input.value;
+    placeholder = input.placeholder;
+    typed = false;
+    if (!kept) return;
+    input.placeholder = kept;
+    input.value = '';
+  });
+  input.addEventListener('input', () => {
+    typed = true;
+  });
+  input.addEventListener('blur', () => {
+    if (!kept) return;
+    input.placeholder = placeholder;
+    if (!typed && input.value === '') input.value = kept;
+    kept = '';
+  });
+}

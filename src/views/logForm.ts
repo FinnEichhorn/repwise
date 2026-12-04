@@ -1,5 +1,5 @@
 import { saveSession, setCardioLog } from '../db';
-import { errorMessage, h, svg, toast } from '../dom';
+import { clearOnFocus, errorMessage, h, svg, toast } from '../dom';
 import {
   DISTANCE_UNIT,
   SPEED_UNIT,
@@ -466,6 +466,7 @@ function buildForm<E>(
           changed();
         },
       });
+      clearOnFocus(input);
       return input;
     }) as [HTMLInputElement, HTMLInputElement];
     inputs[i] = boxes;
@@ -479,7 +480,8 @@ function buildForm<E>(
           type: 'button',
           'aria-label': `${up ? 'Increase' : 'Decrease'} ${noun} ${n} ${kind.fields[f].stepLabel}`,
           onClick: () => {
-            input.value = kind.fields[f].bump(input.value, up);
+            // From the kept value: the box may be showing empty while it has focus.
+            input.value = kind.fields[f].bump(row.values[f], up);
             row.values[f] = input.value;
             input.removeAttribute('aria-invalid');
             changed();
