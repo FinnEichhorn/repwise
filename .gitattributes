@@ -1,0 +1,12 @@
+# Store text files with LF line endings so Windows and macOS stay in sync
+* text=auto eol=lf
+
+# Binary files: never convert
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
