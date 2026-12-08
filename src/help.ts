@@ -77,7 +77,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'History and progress',
     points: [
       'History on the home screen lists every workout by date, with the split days trained and how many exercises. Tap a date to see what you did on each exercise.',
-      'Each exercise has a progress chart for top set, estimated one-rep max, volume or total reps, and badges in its history mark your PRs.',
+      'Each exercise has a progress chart for strength, top set, volume or total reps, and badges in its history mark your PRs.',
+      'Strength is your estimated one-rep max, worked out from the weight and reps of your best set. One more rep or more weight both move it up, so it shows progress even on days the weight stays the same. A small dip right after you go up in weight is normal while your reps catch up.',
       'To fix a mistake, tap Edit on a past session in an exercise’s history; you can also delete it there.',
     ],
   },

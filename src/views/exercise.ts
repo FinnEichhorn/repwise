@@ -151,8 +151,8 @@ function emptyProgressCard(): HTMLElement {
 }
 
 const STRENGTH_METRICS: { id: Metric; label: string; name: string }[] = [
+  { id: 'e1rm', label: 'Strength', name: 'Strength (estimated one-rep max)' },
   { id: 'top', label: 'Top set', name: 'Heaviest set' },
-  { id: 'e1rm', label: 'Est. 1RM', name: 'Estimated one-rep max' },
   { id: 'volume', label: 'Volume', name: 'Volume (weight × reps)' },
   { id: 'reps', label: 'Reps', name: 'Total reps' },
 ];
