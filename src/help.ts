@@ -29,6 +29,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'The form starts with last session’s sets filled in. Change the weight and reps with the − and + buttons, or type them. How much − and + change the weight is set in Settings.',
       'Each set shows how it compares with the same set last time, so you can see at a glance whether you went up.',
       'Tap ✓ after each set, then Save session. After saving, Next exercise takes you to the next one in the day.',
+      'Add a note if you like, such as a seat setting or how it felt. It shows under Last time next session and in the exercise’s history.',
       'Your sets are kept while you type until you save them, for up to 12 hours. Locking your phone, going to another screen or switching between kg and lb doesn’t lose them.',
       'Logging a past workout? Change the date at the top of the form before saving.',
     ],
@@ -61,6 +62,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Can’t do an exercise today?',
     points: [
       'On an exercise in a day, tap “Not available? Pick an alternative” and choose what you’ll do instead. It counts for today only; your day stays the same.',
+      'Exercises you’ve used as alternatives before are listed first, then similar ones for the same muscle group. You can also search, or type a new one.',
     ],
   },
   {
@@ -100,7 +102,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: 'Your exercises',
     points: [
-      'On an exercise’s page you can rename it, change its muscle group, choose which days it’s in, or delete it.',
+      'On an exercise’s page you can rename it, change its muscle group, or choose which days it’s in.',
+      'Opened from a day, Remove from that day takes it out of just that day. Delete everywhere removes it from every day and erases its history for good.',
       'To add a new exercise, type its name. If it’s one the app knows, its muscle group (and cardio, for things like a rowing machine) is filled in for you.',
     ],
   },

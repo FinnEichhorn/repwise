@@ -93,7 +93,7 @@ function slide({ title, text, picture: kind }: WelcomeSlide, i: number): HTMLEle
 }
 
 /** The cards with dots and Next / Skip; `finish` runs on the last button and on Skip. */
-function welcomeCards(finishLabel: string, finish: () => void): HTMLElement {
+function welcomeCards(finishLabel: string, finish: () => void, hint?: string): HTMLElement {
   const last = WELCOME_SLIDES.length - 1;
   const track = h('div', { class: 'welcome-track' }, ...WELCOME_SLIDES.map(slide));
   const dots = WELCOME_SLIDES.map((_, i) =>
@@ -123,7 +123,15 @@ function welcomeCards(finishLabel: string, finish: () => void): HTMLElement {
   next.addEventListener('click', () => (index === last ? finish() : show(index + 1)));
   update(0);
 
-  return h('div', { class: 'welcome stack' }, track, h('div', { class: 'welcome-dots' }, ...dots), next, skip);
+  return h(
+    'div',
+    { class: 'welcome stack' },
+    track,
+    h('div', { class: 'welcome-dots' }, ...dots),
+    next,
+    skip,
+    hint ? h('p', { class: 'muted small center' }, hint) : null,
+  );
 }
 
 async function markSeen(): Promise<void> {
@@ -134,11 +142,15 @@ async function markSeen(): Promise<void> {
 export function firstWelcome(): View {
   return {
     title: APP_NAME,
-    body: welcomeCards('Get started', () => {
-      markSeen()
-        .then(() => go({ name: 'home' }))
-        .catch((error: unknown) => toast(errorMessage(error)));
-    }),
+    body: welcomeCards(
+      'Get started',
+      () => {
+        markSeen()
+          .then(() => go({ name: 'home' }))
+          .catch((error: unknown) => toast(errorMessage(error)));
+      },
+      'Every feature is explained in Help, on the home screen.',
+    ),
   };
 }
 
