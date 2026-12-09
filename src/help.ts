@@ -4,6 +4,8 @@ import { APP_NAME } from './brand';
 // keep in step with the app: when a feature changes, change its topic here too.
 
 export interface HelpTopic {
+  /** For a link that opens this topic (#/help/{id}), e.g. from a What's new card. Never change it once linked. */
+  id?: string;
   title: string;
   /** A sentence of context before the points, if the topic needs one. */
   intro?: string;
@@ -85,6 +87,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'time-off',
     title: 'Time off',
     points: [
       'Going on holiday, or ill? In Settings, tap Start a break. When you’re back, tap I’m back on the home screen or in Settings.',

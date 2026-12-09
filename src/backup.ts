@@ -94,6 +94,10 @@ function parseSettings(value: unknown): Settings {
     const goals = Object.entries(value.setGoals).filter(([group, goal]) => isStrengthGroup(group) && isWeeklySetGoal(goal));
     if (goals.length) settings.setGoals = Object.fromEntries(goals);
   }
+  if (Array.isArray(value.seenNews)) {
+    const ids = value.seenNews.filter((id): id is string => typeof id === 'string');
+    if (ids.length) settings.seenNews = ids;
+  }
   const timeOff = parseTimeOff(value.timeOff);
   if (timeOff.length) settings.timeOff = timeOff;
   return settings;

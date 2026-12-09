@@ -6,7 +6,7 @@ import { lastTrainedLabel } from '../format';
 import { href, rerender } from '../router';
 import { exercisesInDay, lastTrained } from '../split';
 import { allExercisesList } from './all';
-import { backupBanner, breakBanner, loadAll, summaryBanner, type AppData } from './parts';
+import { backupBanner, breakBanner, loadAll, newsBanner, summaryBanner, type AppData } from './parts';
 import { daysEditor, savePendingDay } from './split';
 import { shouldWelcome } from '../welcome';
 import { firstWelcome } from './welcome';
@@ -102,6 +102,7 @@ function pickerView(data: AppData): View {
       'div',
       { class: 'stack' },
       breakBanner(settings),
+      newsBanner(settings, sessions),
       summaryBanner(settings, sessions),
       backupBanner(settings, sessions.length),
       h(
@@ -144,6 +145,7 @@ function noSplitView(data: AppData): View {
       'div',
       { class: 'stack' },
       breakBanner(data.settings),
+      newsBanner(data.settings, data.sessions),
       summaryBanner(data.settings, data.sessions),
       backupBanner(data.settings, data.sessions.length),
       allExercisesList(data),

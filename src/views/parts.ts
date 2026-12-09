@@ -4,6 +4,7 @@ import { errorMessage, h, toast } from '../dom';
 import { addDays, daysBetween, formatDate, formatSession, relativeDay, todayISO } from '../format';
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
+import { NEWS, newsBannerText, unseenNews } from '../news';
 import { backupSnoozedUntil, markSummarySeen, seenSummaries, snoozeBackupUntil } from '../storage';
 import { dueSummary } from '../summary';
 import { compareSessions } from '../stats';
@@ -220,6 +221,32 @@ export function breakBanner(settings: Settings): HTMLElement | null {
     h('span', { class: 'banner-text' }, `On a break since ${formatDate(going.from)}. Anything you log still counts.`),
     h('button', { class: 'link', type: 'button', onClick: () => setOnBreak(false) }, 'I’m back'),
   );
+}
+
+/**
+ * What's new, for people who were already using the app: tap to see the cards,
+ * ✕ to put them away. Someone who hasn't logged anything yet is new to all of
+ * it, so the cards there are marked seen without being offered.
+ */
+export function newsBanner(settings: Settings, sessions: readonly Session[]): HTMLElement | null {
+  const unseen = unseenNews(new Set(settings.seenNews));
+  if (!unseen.length) return null;
+  if (!sessions.length) {
+    void markNewsSeen(NEWS.map((n) => n.id));
+    return null;
+  }
+  return closableBanner(newsBannerText(unseen), { name: 'news' }, () => undefined, () => void markNewsSeen(unseen.map((n) => n.id)));
+}
+
+/** Remember What's new cards as seen, in settings so backups keep it. */
+export async function markNewsSeen(ids: readonly string[]): Promise<void> {
+  try {
+    const settings = await getSettings();
+    const seenNews = [...new Set([...(settings.seenNews ?? []), ...ids])];
+    if (seenNews.length !== settings.seenNews?.length) await saveSettings({ ...settings, seenNews });
+  } catch (error) {
+    toast(errorMessage(error));
+  }
 }
 
 /** A home-screen banner: tap the text to go to `route`, or ✕ to put it away. */

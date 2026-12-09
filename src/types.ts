@@ -118,6 +118,8 @@ export interface Settings {
   summaryReminders?: 'half' | 'off';
   /** Breaks left out of the weekly numbers; workouts logged on them still count. */
   timeOff?: TimeOff[];
+  /** Ids of the What's new cards already seen; kept in backups so a restore doesn't offer them again. */
+  seenNews?: string[];
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

@@ -17,11 +17,13 @@ export type Route =
   | { name: 'volume' }
   /** Body weight over time, and a place to log it. */
   | { name: 'weight' }
-  /** How the app works, by topic. */
-  | { name: 'help' }
+  /** How the app works, by topic; `topic` (a topic's id) opens that one. */
+  | { name: 'help'; topic?: string }
   /** The privacy policy; its address is the one given to the App Store. */
   | { name: 'privacy' }
   | { name: 'welcome' }
+  /** What's new: cards for features added since the user started. */
+  | { name: 'news' }
   /** One day of the split, its exercises in the user's order. */
   | { name: 'day'; dayId: string }
   /**
@@ -53,12 +55,14 @@ export function parseRoute(hash: string): Route {
       if (a === 'help') return { name: 'help' };
       if (a === 'privacy') return { name: 'privacy' };
       if (a === 'welcome') return { name: 'welcome' };
+      if (a === 'news') return { name: 'news' };
       if (a === 'new') return { name: 'new' };
       if (a === 'split') return { name: 'split' };
       if (a === 'settings') return { name: 'settings' };
       break;
     case 2:
       if (a === 'history' && b === 'summary') return { name: 'summary' };
+      if (a === 'help') return { name: 'help', topic: b! };
       if (a === 'day') return { name: 'day', dayId: b! };
       if (a === 'exercise') return { name: 'exercise', id: b! };
       if (a === 'new') return { name: 'new', dayId: b! };
@@ -92,11 +96,13 @@ export function href(route: Route): string {
     case 'weight':
       return '#/weight';
     case 'help':
-      return '#/help';
+      return route.topic ? `#/help/${enc(route.topic)}` : '#/help';
     case 'privacy':
       return '#/privacy';
     case 'welcome':
       return '#/welcome';
+    case 'news':
+      return '#/news';
     case 'day':
       return `#/day/${enc(route.dayId)}`;
     case 'exercise':

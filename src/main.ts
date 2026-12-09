@@ -18,7 +18,7 @@ import { newExerciseView } from './views/newExercise';
 import { settingsView } from './views/settings';
 import { helpView } from './views/help';
 import { privacyView } from './views/privacy';
-import { welcomeView } from './views/welcome';
+import { newsView, welcomeView } from './views/welcome';
 import { splitDayView, splitView } from './views/split';
 import { getSettings } from './db';
 import { applyTheme } from './theme';
@@ -43,11 +43,13 @@ function load(route: Route): Promise<View> {
     case 'weight':
       return weightView();
     case 'help':
-      return helpView();
+      return helpView(route.topic);
     case 'privacy':
       return privacyView();
     case 'welcome':
       return welcomeView();
+    case 'news':
+      return newsView();
     case 'day':
       return dayView(route.dayId);
     case 'exercise':
