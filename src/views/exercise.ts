@@ -24,7 +24,7 @@ import {
 } from '../format';
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
-import { bankGroupOf, groupOf, searchBank, similarExercises, type BankEntry } from '../catalog';
+import { asksForGroup, bankGroupOf, groupOf, searchBank, similarExercises, type BankEntry } from '../catalog';
 import { daysContaining, doneInDay, exercisesDoneOn, exercisesInDay, nextExercise, pastAlternatives } from '../split';
 import { claimCelebration } from '../storage';
 import {
@@ -45,7 +45,7 @@ import {
 } from '../stats';
 import { isCardio, type Exercise, type Session, type Settings, type SplitDay, type Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
-import { dayChips, exerciseRow, groupSelect, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
+import { dayChips, exerciseRow, groupChips, groupSelect, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
 import { showCelebration } from './celebrate';
 import type { View } from './view';
 
@@ -58,7 +58,7 @@ function prBadge(kinds: PRKind[] | undefined): HTMLElement | null {
 
 function lastTimeCard(exercise: Exercise, last: Session | undefined, settings: Settings): HTMLElement {
   const { unit } = settings;
-  const sketch = sketchIcon(sketchFor(exercise.name), 56);
+  const sketch = sketchIcon(sketchFor(exercise.name, groupOf(exercise)), 56);
   if (!last) {
     return h(
       'section',
@@ -339,6 +339,41 @@ function swapNote(exercise: Exercise, original: Exercise, day: SplitDay): HTMLEl
     ),
     h('a', { class: 'link', href: href({ name: 'exercise', id: original.id, dayId: day.id }) }, `Do ${original.name} after all`),
   );
+}
+
+/** Exercises whose muscle-group question was skipped, so it stays away until the app reloads. */
+const groupSkipped = new Set<string>();
+
+/** Right after making up an exercise: which muscle group it trains, for Volume. */
+function groupPromptCard(exercise: Exercise): HTMLElement {
+  const card = h(
+    'section',
+    { class: 'card stack group-prompt', 'aria-label': 'Muscle group' },
+    h('p', { class: 'field-label' }, `Which muscle group is ${exercise.name}?`),
+    groupChips('Muscle group', undefined, async (group) => {
+      try {
+        const now = groupOf(await setExerciseGroup(exercise.id, group));
+        toast(now ? `Counts toward ${now}` : 'No muscle group');
+        rerender(true);
+      } catch (error) {
+        toast(`Couldn’t save: ${errorMessage(error)}`);
+      }
+    }),
+    h('p', { class: 'muted small' }, 'So Volume can count its sets. You can change it at the bottom of this page.'),
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'link',
+        onClick: () => {
+          groupSkipped.add(exercise.id);
+          card.remove();
+        },
+      },
+      'Skip',
+    ),
+  );
+  return card;
 }
 
 /**
@@ -630,6 +665,7 @@ export async function exerciseView(id: string, dayId?: string, swapFor?: string)
     'div',
     { class: 'stack' },
     day && original && swapNote(exercise, original, day),
+    asksForGroup(exercise, sessions.length) && !groupSkipped.has(exercise.id) && groupPromptCard(exercise),
     day && nextCard(day, exercise, exercises, allSessions, original),
     offerAlternatives && alternativesCard(exercise, day, exercises, allSessions, settings),
     lastTimeCard(exercise, newestFirst(sessions)[0], settings),

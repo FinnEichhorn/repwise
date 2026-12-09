@@ -1,4 +1,4 @@
-import { STRENGTH_GROUPS, isStrengthGroup, type MuscleGroup } from '../catalog';
+import { STRENGTH_GROUPS, groupOf, isStrengthGroup, type MuscleGroup } from '../catalog';
 import { DuplicateExerciseError, addExercise, getSettings, listDays, listExercises, listSessions } from '../db';
 import { errorMessage, h, toast } from '../dom';
 import { daysBetween, formatSession, relativeDay, todayISO } from '../format';
@@ -30,6 +30,27 @@ export function groupSelect(
   );
   select.value = value ?? '';
   return select;
+}
+
+/** The strength muscle groups as big tap targets; tapping one picks it. */
+export function groupChips(
+  label: string,
+  value: MuscleGroup | undefined,
+  onPick: (group: MuscleGroup) => void,
+): HTMLElement & { set: (group: MuscleGroup | undefined) => void } {
+  const buttons = STRENGTH_GROUPS.map((g) =>
+    h('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': 'false', onClick: () => pick(g) }, g),
+  );
+  const el = Object.assign(h('div', { class: 'chips', role: 'radiogroup', 'aria-label': label }, ...buttons), {
+    set: (group: MuscleGroup | undefined) =>
+      buttons.forEach((b, i) => b.setAttribute('aria-checked', String(STRENGTH_GROUPS[i] === group))),
+  });
+  function pick(g: MuscleGroup): void {
+    el.set(g);
+    onPick(g);
+  }
+  el.set(value);
+  return el;
 }
 
 export interface AppData {
@@ -110,7 +131,7 @@ export function exerciseRow(
         h('span', { class: 'exercise-meta' }, meta),
         extra && h('span', { class: 'exercise-days' }, extra),
       ),
-      sketchIcon(sketchFor(exercise.name), 36),
+      sketchIcon(sketchFor(exercise.name, groupOf(exercise)), 36),
     ),
   );
 }

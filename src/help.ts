@@ -88,7 +88,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'Volume shows your working sets and reps per muscle group for this week, the last 4 weeks or the last 12 weeks.',
       'Each muscle group has a weekly set goal, 15 to start with, and a bar that fills toward it. Tap Edit goals to change them; 0 turns a goal off.',
       'Each exercise counts toward its main muscle group. Warm-ups and cardio aren’t counted.',
-      'For your own exercises, pick a muscle group when you create them or on their page, so they count too.',
+      'When you add an exercise of your own, the app asks which muscle group it trains, so it counts too. Skipped it? Those sets count as Other until you set it at the bottom of the exercise’s page.',
     ],
   },
   {

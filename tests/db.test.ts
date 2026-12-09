@@ -36,6 +36,8 @@ import {
   setExerciseKind,
 } from '../src/db';
 import type { Session } from '../src/types';
+import type { MuscleGroup } from '../src/catalog';
+import { nameKey } from '../src/names';
 
 beforeEach(async () => {
   await closeDb();
@@ -250,6 +252,20 @@ describe('split days', () => {
     const row = await addExercise('Row', [day.id]);
     const added = await addExercisesToDayByName(day.id, ['Pull-up', 'Row']);
     expect((await getDay(day.id))?.exerciseIds).toEqual([row.id, added[0]?.id]);
+  });
+
+  it('gives a newly created exercise the muscle group picked for it, and leaves existing ones alone', async () => {
+    const day = await addDay('Push');
+    const dip = await addExercise('Dip', [], 'strength', 'Triceps');
+    const added = await addExercisesToDayByName(
+      day.id,
+      ['Cable Y-raise', 'Dip'],
+      new Map<string, MuscleGroup>([
+        [nameKey('cable y-raise'), 'Shoulders'],
+        [nameKey('dip'), 'Chest'],
+      ]),
+    );
+    expect(added.map((e) => e.group)).toEqual(['Shoulders', dip.group]);
   });
 
   it('removing from a day and adding back by name keeps the same exercise and history', async () => {

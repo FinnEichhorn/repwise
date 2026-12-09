@@ -4,7 +4,7 @@ import { errorMessage, h, toast } from '../dom';
 import { MAX_NAME_LENGTH } from '../names';
 import { go } from '../router';
 import type { ExerciseKind } from '../types';
-import { dayChips, groupSelect } from './parts';
+import { dayChips, groupChips } from './parts';
 import type { View } from './view';
 
 /** `dayId`: the day the user came from, ticked already and where "Back" returns. */
@@ -18,15 +18,16 @@ export async function newExerciseView(dayId?: string): Promise<View> {
   /** Likewise, a bank name fills in its muscle group until the user picks one. */
   let group: MuscleGroup | undefined;
   let groupChosen = false;
-  const groupPicker = groupSelect('exercise-group', group, (g) => {
+  const groupPicker = groupChips('Muscle group', group, (g) => {
     groupChosen = true;
     group = g;
   });
   const groupField = h(
     'div',
     { class: 'stack' },
-    h('label', { for: 'exercise-group' }, 'Muscle group', h('span', { class: 'muted small' }, ' (for Volume)')),
+    h('p', { class: 'field-label' }, 'Which muscle group does it train?'),
     groupPicker,
+    h('p', { class: 'muted small' }, 'Counts it in Volume. Skip it if you’re not sure; you can set it later.'),
   );
 
   const kindButtons = h(
@@ -76,7 +77,7 @@ export async function newExerciseView(dayId?: string): Promise<View> {
       if (!groupChosen) {
         const bank = bankGroupOf(input.value);
         group = bank === 'Cardio' ? undefined : bank;
-        groupPicker.value = group ?? '';
+        groupPicker.set(group);
       }
     },
   });
@@ -108,10 +109,10 @@ export async function newExerciseView(dayId?: string): Promise<View> {
     h('label', { for: 'exercise-name' }, 'Exercise name'),
     input,
     error,
+    groupField,
     h('p', { class: 'field-label', id: 'exercise-kind-label' }, 'Type'),
     kindButtons,
     kindHint,
-    groupField,
     days.length
       ? [
           h('p', { class: 'field-label' }, 'Days it’s part of', h('span', { class: 'muted small' }, ' (tap any number)')),

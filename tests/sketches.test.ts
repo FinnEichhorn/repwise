@@ -59,5 +59,8 @@ describe('sketchFor', () => {
     expect(sketchFor('Farmer carry')).toBe('weight');
     expect(sketchFor('Sled push')).toBe('weight');
     expect(sketchFor('Narrow stance thing')).toBe('weight');
+    expect(sketchFor('Narrow stance thing', 'Glutes')).toBe('hipThrust');
+    expect(sketchFor('Sled push', 'Quads')).toBe('squat');
+    expect(sketchFor('Spider curl', 'Triceps')).toBe('curl'); // the name still wins
   });
 });

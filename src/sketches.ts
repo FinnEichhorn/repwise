@@ -1,3 +1,4 @@
+import type { MuscleGroup } from './catalog';
 import { svg } from './dom';
 import { nameKey } from './names';
 
@@ -225,10 +226,28 @@ const RULES: [SketchKind, RegExp][] = [
   ['lyingPress', /bench|chest press|floor press|decline|\bpress/],
 ];
 
-/** The sketch for an exercise name; a plain dumbbell when nothing matches. */
-export function sketchFor(name: string): SketchKind {
+/** When the name matches nothing: a typical movement for the muscle group. */
+const GROUP_SKETCH: Record<MuscleGroup, SketchKind> = {
+  Chest: 'lyingPress',
+  Back: 'row',
+  Shoulders: 'overheadPress',
+  Biceps: 'curl',
+  Triceps: 'triceps',
+  Quads: 'squat',
+  Hamstrings: 'hinge',
+  Glutes: 'hipThrust',
+  Calves: 'calfRaise',
+  Core: 'crunch',
+  Cardio: 'run',
+};
+
+/**
+ * The sketch for an exercise name; failing that, one for its muscle group;
+ * a plain dumbbell when neither helps.
+ */
+export function sketchFor(name: string, group?: MuscleGroup): SketchKind {
   const key = nameKey(name);
-  return RULES.find(([, pattern]) => pattern.test(key))?.[0] ?? 'weight';
+  return RULES.find(([, pattern]) => pattern.test(key))?.[0] ?? (group ? GROUP_SKETCH[group] : 'weight');
 }
 
 /** The sketch as an inline SVG, `size` px square. */

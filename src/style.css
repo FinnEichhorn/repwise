@@ -415,12 +415,14 @@ label,
   overflow-wrap: anywhere;
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'] {
   background: var(--ink);
   color: var(--paper);
 }
 
-.chip[aria-pressed='true']::before {
+.chip[aria-pressed='true']::before,
+.chip[aria-checked='true']::before {
   content: '✓';
   margin-right: 6px;
 }
@@ -1229,6 +1231,10 @@ a.edit-main {
   font-family: var(--serif);
   font-weight: 600;
   cursor: pointer;
+}
+
+.pick-group {
+  padding: 0 2px 14px;
 }
 
 .pick-row input {

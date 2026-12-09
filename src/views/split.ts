@@ -7,14 +7,14 @@ import {
   reorderDays,
   setDayExercises,
 } from '../db';
-import { MUSCLE_GROUPS, searchBank } from '../catalog';
+import { MUSCLE_GROUPS, groupOf, kindForName, searchBank, type MuscleGroup } from '../catalog';
 import { errorMessage, h, toast } from '../dom';
 import { nameKey } from '../names';
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { MAX_DAY_NAME_LENGTH, exercisesInDay, moveItem } from '../split';
 import type { Exercise, SplitDay } from '../types';
-import { loadAll, moveButtons } from './parts';
+import { groupChips, loadAll, moveButtons } from './parts';
 import type { View } from './view';
 
 async function attempt(action: () => Promise<unknown>, success?: string): Promise<void> {
@@ -168,6 +168,8 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
   const exclude = new Set(day.exerciseIds);
   /** nameKey -> display name, in the order ticked. Survives changing the search. */
   const chosen = new Map<string, string>();
+  /** nameKey -> muscle group picked for a new exercise. */
+  const groups = new Map<string, MuscleGroup>();
   const results = h('div', { class: 'pick-results' });
   const selected = h('p', { class: 'muted small', 'aria-live': 'polite' });
   const addButton = h('button', { class: 'primary', type: 'button', disabled: true }, 'Add selected');
@@ -178,10 +180,11 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
     bar.classList.toggle('pick-bar--active', chosen.size > 0);
     addButton.disabled = chosen.size === 0;
     addButton.textContent = chosen.size ? `Add ${chosen.size} to ${day.name}` : 'Add selected';
-    selected.textContent = chosen.size ? `Selected: ${[...chosen.values()].join(', ')}` : '';
+    const names = [...chosen].map(([key, name]) => (groups.has(key) ? `${name} (${groups.get(key)})` : name));
+    selected.textContent = chosen.size ? `Selected: ${names.join(', ')}` : '';
   };
 
-  const row = (name: string, options: { label?: string; tag?: string } = {}): HTMLLIElement => {
+  const row = (name: string, options: { label?: string; tag?: string; group?: MuscleGroup } = {}): HTMLLIElement => {
     const key = nameKey(name);
     const box = h('input', {
       type: 'checkbox',
@@ -201,9 +204,34 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
         box,
         h('span', { class: 'pick-name' }, options.label ?? name),
         options.tag && h('span', { class: 'pick-tag' }, options.tag),
-        sketchIcon(sketchFor(name), 36),
+        sketchIcon(sketchFor(name, options.group), 36),
       ),
     );
+  };
+
+  /** A made-up name: once ticked, asks which muscle group it trains (skippable). */
+  const createRow = (name: string): HTMLLIElement => {
+    const key = nameKey(name);
+    const li = row(name, { label: `+ Create “${name}”`, group: groups.get(key) });
+    if (kindForName(name) === 'cardio') return li;
+    const ask = h(
+      'div',
+      { class: 'pick-group stack' },
+      h('p', { class: 'field-label' }, `Which muscle group is ${name}?`),
+      groupChips('Muscle group', groups.get(key), (g) => {
+        groups.set(key, g);
+        li.querySelector('.sketch')?.replaceWith(sketchIcon(sketchFor(name, g), 36));
+        update();
+      }),
+      h('p', { class: 'muted small' }, 'Optional: it counts the sets in Volume. You can set it later on its page.'),
+    );
+    const show = (): void => {
+      ask.hidden = !chosen.has(key);
+    };
+    li.addEventListener('change', show);
+    show();
+    li.append(ask);
+    return li;
   };
 
   const section = (title: string, rows: HTMLLIElement[]): HTMLElement[] =>
@@ -213,11 +241,11 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
     const { yours, bank, create } = searchBank(query, exercises, { exclude });
     const searching = query.trim() !== '';
     const parts = [
-      ...section('Your exercises', yours.map((e) => row(e.name))),
+      ...section('Your exercises', yours.map((e) => row(e.name, { group: groupOf(e) }))),
       ...(searching
         ? section('From the bank', bank.map((b) => row(b.name, { tag: b.group })))
         : MUSCLE_GROUPS.flatMap((group) => section(group, bank.filter((b) => b.group === group).map((b) => row(b.name))))),
-      ...(create ? section('New exercise', [row(create, { label: `+ Create “${create}”` })]) : []),
+      ...(create ? section('New exercise', [createRow(create)]) : []),
     ];
     results.replaceChildren(
       ...(parts.length
@@ -245,7 +273,7 @@ export function exercisePicker(day: SplitDay, exercises: Exercise[]): HTMLElemen
 
   addButton.addEventListener('click', () => {
     addButton.disabled = true;
-    void attempt(() => addExercisesToDayByName(day.id, [...chosen.values()]), `Added to ${day.name}`).finally(update);
+    void attempt(() => addExercisesToDayByName(day.id, [...chosen.values()], groups), `Added to ${day.name}`).finally(update);
   });
 
   render('');

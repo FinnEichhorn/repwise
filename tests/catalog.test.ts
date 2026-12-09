@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_BANK,
   MUSCLE_GROUPS,
+  asksForGroup,
   cardioLogForName,
   groupOf,
   kindForName,
@@ -151,5 +152,18 @@ describe('similarExercises', () => {
 
   it('is empty when the bank doesn’t know the original', () => {
     expect(similarExercises(mine[4]!, mine)).toEqual({ yours: [], bank: [] });
+  });
+});
+
+describe('asksForGroup', () => {
+  it('asks for a made-up strength exercise with no group before its first session', () => {
+    expect(asksForGroup(ex('1', 'Cable Y-raise'), 0)).toBe(true);
+  });
+
+  it('doesn’t ask once there’s a group, a session, or it’s cardio or in the bank', () => {
+    expect(asksForGroup({ ...ex('1', 'Cable Y-raise'), group: 'Shoulders' }, 0)).toBe(false);
+    expect(asksForGroup(ex('1', 'Cable Y-raise'), 1)).toBe(false);
+    expect(asksForGroup({ ...ex('2', 'Hill sprints'), kind: 'cardio' }, 0)).toBe(false);
+    expect(asksForGroup(ex('3', 'Bench press'), 0)).toBe(false);
   });
 });

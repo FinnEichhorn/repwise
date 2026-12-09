@@ -392,9 +392,15 @@ export function addExercisesToDay(dayId: string, exerciseIds: readonly string[])
  * Appends exercises to a day by name, in the order given: a name the user
  * already has reuses that exercise (and its history), any other name creates
  * one. All in one transaction, so a failure adds nothing. Resolves with the
- * exercises, in the same order, without repeats.
+ * exercises, in the same order, without repeats. `groups`: by name key, the
+ * muscle group for a newly created one; existing exercises keep theirs.
  */
-export async function addExercisesToDayByName(dayId: string, names: readonly string[]): Promise<Exercise[]> {
+export async function addExercisesToDayByName(
+  dayId: string,
+  names: readonly string[],
+  groups: ReadonlyMap<string, MuscleGroup> = new Map(),
+): Promise<Exercise[]> {
+  for (const group of groups.values()) if (!isStrengthGroup(group)) throw new InvalidInputError('That isn’t a muscle group.');
   names.forEach(checkName);
   const unique = new Map<string, string>();
   for (const name of names) if (!unique.has(nameKey(name))) unique.set(nameKey(name), cleanName(name));
@@ -410,7 +416,7 @@ export async function addExercisesToDayByName(dayId: string, names: readonly str
       request.onsuccess = () => {
         let exercise = request.result;
         if (!exercise) {
-          exercise = newExercise(name, kindForName(name), createdAt);
+          exercise = newExercise(name, kindForName(name), createdAt, groups.get(key));
           store.add(exercise);
         }
         resolved[i] = exercise;

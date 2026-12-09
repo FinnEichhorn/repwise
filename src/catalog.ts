@@ -246,6 +246,14 @@ export function groupOf(exercise: Pick<Exercise, 'nameKey' | 'kind' | 'group'>):
   return exercise.group ?? (bank === 'Cardio' ? undefined : bank);
 }
 
+/**
+ * Whether to ask which muscle group a new exercise trains: a made-up
+ * strength exercise with no group yet, before its first session.
+ */
+export function asksForGroup(exercise: Pick<Exercise, 'nameKey' | 'kind' | 'group'>, sessionCount: number): boolean {
+  return sessionCount === 0 && groupOf(exercise) === undefined;
+}
+
 export interface Similar {
   group?: MuscleGroup;
   /** The user's exercises in the same group, A–Z. */
