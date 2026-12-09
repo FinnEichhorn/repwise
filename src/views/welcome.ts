@@ -95,6 +95,14 @@ function picture(kind: WelcomePicture): HTMLElement {
         ),
         h('p', { class: 'wl-small' }, '12 days on a break not counted'),
       );
+    case 'moving':
+      return h(
+        'div',
+        { class: 'wl-mock' },
+        h('div', { class: 'wl-head' }, h('span', null, '← Bench press'), h('span', { class: 'wl-small' }, '2 of 5'), h('span', null, 'Fly →')),
+        h('p', { class: 'wl-label' }, 'Not saved yet'),
+        h('p', { class: 'wl-red' }, 'Shoulder press →'),
+      );
   }
 }
 

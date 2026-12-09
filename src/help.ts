@@ -37,6 +37,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: 'moving-around',
+    title: 'Moving around a workout',
+    points: [
+      'On an exercise opened from a day, the arrows at the top go to the previous or next exercise in the day, without saving. Anything you typed is kept, so you can come back and save it later.',
+      'To do the day in a different order today only, tap Change today’s order on the day screen and move exercises up or down. The numbers, the arrows and Next exercise follow it. Tomorrow the day is back to its usual order; to change it for good, use Edit day.',
+      'If you typed or ticked sets on an exercise but didn’t save them, Not saved yet at the bottom of the day screen lists it. Tap it to go back and save.',
+    ],
+  },
+  {
     title: 'Sets and warm-ups',
     points: [
       'Tap a set’s number to mark it as a warm-up; it shows W. Warm-ups are kept and filled in next time, but left out of charts, PRs and volume.',

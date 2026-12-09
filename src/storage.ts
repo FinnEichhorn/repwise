@@ -116,6 +116,62 @@ export function clearDraft(exerciseId: string): void {
   }
 }
 
+/**
+ * Whether an exercise has sets typed or ticked, or a note, that weren't saved.
+ * A draft is only written once something is typed or tapped, and cleared on
+ * saving, so just opening an exercise never counts.
+ */
+export function hasUnsavedDraft(exerciseId: string): boolean {
+  try {
+    const raw = localStorage.getItem(draftKey(exerciseId));
+    if (!raw) return false;
+    const draft = JSON.parse(raw) as Partial<Draft>;
+    if (typeof draft.savedAt !== 'number' || Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS) return false;
+    const rows = Array.isArray(draft.rows) ? draft.rows.map(readRow) : [];
+    return rows.some((r) => r.done || r.values.some((v) => v.trim() !== '')) || (typeof draft.note === 'string' && draft.note.trim() !== '');
+  } catch {
+    return false;
+  }
+}
+
+// ---- Today's order of a day ----
+// Changing the order for one day's workout leaves the plan alone: it's kept
+// on the device with its date and ignored from the next day on.
+
+const todayOrderKey = (dayId: string) => `${APP_ID}:order:${dayId}`;
+
+/** The order a day was changed to for `today`, or null to follow the plan. */
+export function loadTodayOrder(dayId: string, today: string): string[] | null {
+  try {
+    const raw = localStorage.getItem(todayOrderKey(dayId));
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { date?: unknown; ids?: unknown };
+    if (saved.date !== today || !Array.isArray(saved.ids)) {
+      localStorage.removeItem(todayOrderKey(dayId));
+      return null;
+    }
+    return saved.ids.filter((id): id is string => typeof id === 'string');
+  } catch {
+    return null;
+  }
+}
+
+export function saveTodayOrder(dayId: string, today: string, ids: readonly string[]): void {
+  try {
+    localStorage.setItem(todayOrderKey(dayId), JSON.stringify({ date: today, ids }));
+  } catch {
+    // Storage full or blocked: the order just isn't kept.
+  }
+}
+
+export function clearTodayOrder(dayId: string): void {
+  try {
+    localStorage.removeItem(todayOrderKey(dayId));
+  } catch {
+    // Ignore, as above.
+  }
+}
+
 // ---- Day-done celebration ----
 // Kept on the device like drafts: which days were celebrated today, so the
 // screen shows once, and where the phrase deck is, so phrases don't repeat.

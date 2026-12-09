@@ -72,14 +72,37 @@ export function lastTrained(day: SplitDay, sessions: readonly Session[], days: r
  * order that isn't done yet, wrapping round to any earlier one that was
  * skipped. Undefined when everything is done.
  */
-export function nextExercise(day: SplitDay, currentId: string, done: ReadonlySet<string>): string | undefined {
-  const ids = day.exerciseIds;
+export function nextExercise(ids: readonly string[], currentId: string, done: ReadonlySet<string>): string | undefined {
   const start = ids.indexOf(currentId);
   for (let step = 1; step <= ids.length; step++) {
     const id = ids[(start + step) % ids.length];
     if (id !== undefined && id !== currentId && !done.has(id)) return id;
   }
   return undefined;
+}
+
+/**
+ * The day's exercise ids in today's order: `saved` (the order changed for
+ * today on the day screen) for the ones still in the day, then any added
+ * since, in plan order. With nothing saved it's the plan as it is.
+ */
+export function orderForToday(planIds: readonly string[], saved: readonly string[] | null): string[] {
+  if (!saved) return [...planIds];
+  const inPlan = new Set(planIds);
+  const kept = [...new Set(saved)].filter((id) => inPlan.has(id));
+  const placed = new Set(kept);
+  return [...kept, ...planIds.filter((id) => !placed.has(id))];
+}
+
+/**
+ * The exercises before and after `currentId` in `ids`, wrapping round at the
+ * ends, and its 1-based position. Undefined when it isn't in the list or
+ * there's nothing else to move to.
+ */
+export function neighbours(ids: readonly string[], currentId: string): { prev: string; next: string; position: number } | undefined {
+  const i = ids.indexOf(currentId);
+  if (i < 0 || ids.length < 2) return undefined;
+  return { prev: ids[(i - 1 + ids.length) % ids.length]!, next: ids[(i + 1) % ids.length]!, position: i + 1 };
 }
 
 /**

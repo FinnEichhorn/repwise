@@ -23,6 +23,14 @@ export const NEWS: NewsItem[] = [
     picture: 'timeoff',
     helpTopic: 'time-off',
   },
+  {
+    id: 'moving-around',
+    name: 'Move between exercises',
+    title: 'New: Move between exercises',
+    text: 'Use the arrows at the top of an exercise to go to the previous or next one without saving; what you typed is kept. Change today’s order on the day screen, and Not saved yet at the bottom shows anything you forgot to save.',
+    picture: 'moving',
+    helpTopic: 'moving-around',
+  },
 ];
 
 /** The cards not seen yet, oldest first. */

@@ -25,7 +25,7 @@ import {
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { asksForGroup, bankGroupOf, groupOf, searchBank, similarExercises, type BankEntry } from '../catalog';
-import { daysContaining, doneInDay, exercisesDoneOn, exercisesInDay, nextExercise, pastAlternatives } from '../split';
+import { daysContaining, doneInDay, exercisesDoneOn, exercisesInDay, neighbours, nextExercise, pastAlternatives, swapsOn } from '../split';
 import { claimCelebration } from '../storage';
 import {
   bestE1RM,
@@ -45,7 +45,7 @@ import {
 } from '../stats';
 import { isCardio, type Exercise, type Session, type Settings, type SplitDay, type Unit } from '../types';
 import { PR_LABEL, logForm, type LogForm } from './logForm';
-import { dayChips, exerciseRow, groupChips, groupSelect, lastSummary, latestByExercise, loadAll, openOrCreate } from './parts';
+import { dayChips, exerciseRow, groupChips, groupSelect, lastSummary, latestByExercise, loadAll, openOrCreate, todaysOrder } from './parts';
 import { showCelebration } from './celebrate';
 import type { View } from './view';
 
@@ -279,6 +279,32 @@ function historyCard(sessions: Session[], unit: Unit, form: LogForm): HTMLElemen
 }
 
 /**
+ * ← previous · 2 of 6 · next → through the day in today's order, wrapping
+ * round, without saving: what's typed stays as a draft. A stand-in sits in
+ * its original's place, and an exercise with a stand-in today opens that.
+ */
+function dayNav(day: SplitDay, exercise: Exercise, exercises: Exercise[], allSessions: Session[], standsFor?: Exercise): HTMLElement | null {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const order = todaysOrder(day).filter((id) => byId.has(id));
+  const around = neighbours(order, standsFor?.id ?? exercise.id);
+  if (!around) return null;
+  const swaps = swapsOn(day, allSessions, todayISO());
+  const link = (id: string, cls: string, text: (name: string) => string): HTMLElement => {
+    const stand = byId.get(swaps.get(id) ?? '');
+    const target = stand ?? byId.get(id)!;
+    const route: Route = stand ? { name: 'exercise', id: stand.id, dayId: day.id, swapFor: id } : { name: 'exercise', id, dayId: day.id };
+    return h('a', { class: cls, href: href(route) }, text(target.name));
+  };
+  return h(
+    'nav',
+    { class: 'ex-nav', 'aria-label': `Exercises in ${day.name}` },
+    link(around.prev, 'ex-nav-prev', (name) => `← ${name}`),
+    h('span', { class: 'ex-nav-pos' }, `${around.position} of ${order.length}`),
+    link(around.next, 'ex-nav-next', (name) => `${name} →`),
+  );
+}
+
+/**
  * Shown once this exercise is logged today while training a day: where to go
  * next. `standsFor`: the day's exercise this one replaced, whose place it takes.
  */
@@ -291,7 +317,7 @@ function nextCard(
 ): HTMLElement | null {
   const done = doneInDay(day, allSessions, todayISO());
   if (!done.has(exercise.id)) return null;
-  const nextId = nextExercise(day, standsFor?.id ?? exercise.id, done);
+  const nextId = nextExercise(todaysOrder(day), standsFor?.id ?? exercise.id, done);
   const next = exercises.find((e) => e.id === nextId);
   return h(
     'section',
@@ -664,6 +690,7 @@ export async function exerciseView(id: string, dayId?: string, swapFor?: string)
   const body = h(
     'div',
     { class: 'stack' },
+    day && dayNav(day, exercise, exercises, allSessions, original),
     day && original && swapNote(exercise, original, day),
     asksForGroup(exercise, sessions.length) && !groupSkipped.has(exercise.id) && groupPromptCard(exercise),
     day && nextCard(day, exercise, exercises, allSessions, original),

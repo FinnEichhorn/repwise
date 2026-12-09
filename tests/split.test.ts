@@ -7,7 +7,9 @@ import {
   exercisesWithoutDay,
   lastTrained,
   moveItem,
+  neighbours,
   nextExercise,
+  orderForToday,
   pastAlternatives,
   sortDays,
   swapsOn,
@@ -116,14 +118,14 @@ describe('progress through a day', () => {
 
   it('suggests the next exercise not yet done, wrapping round', () => {
     const d = day('upper', 0, ['a', 'b', 'c', 'd']);
-    expect(nextExercise(d, 'a', new Set(['a']))).toBe('b');
-    expect(nextExercise(d, 'b', new Set(['a', 'b', 'c']))).toBe('d');
-    expect(nextExercise(d, 'd', new Set(['b', 'c', 'd']))).toBe('a');
-    expect(nextExercise(d, 'c', new Set(['a', 'b', 'c', 'd']))).toBeUndefined();
+    expect(nextExercise(d.exerciseIds, 'a', new Set(['a']))).toBe('b');
+    expect(nextExercise(d.exerciseIds, 'b', new Set(['a', 'b', 'c']))).toBe('d');
+    expect(nextExercise(d.exerciseIds, 'd', new Set(['b', 'c', 'd']))).toBe('a');
+    expect(nextExercise(d.exerciseIds, 'c', new Set(['a', 'b', 'c', 'd']))).toBeUndefined();
   });
 
   it('handles an exercise opened from a day it is not in', () => {
-    expect(nextExercise(day('x', 0, ['a', 'b']), 'z', new Set())).toBe('a');
+    expect(nextExercise(['a', 'b'], 'z', new Set())).toBe('a');
   });
 });
 
@@ -168,7 +170,7 @@ describe('swaps', () => {
     const date = '2026-12-01';
     const done = doneInDay(push, [swap('db-press', 'bench', date)], date);
     expect([...done].sort()).toEqual(['bench', 'db-press']);
-    expect(nextExercise(push, 'bench', done)).toBe('fly');
+    expect(nextExercise(push.exerciseIds, 'bench', done)).toBe('fly');
   });
 
   it('lists past stand-ins for an exercise, most recently used first', () => {
@@ -184,5 +186,32 @@ describe('swaps', () => {
       { exerciseId: 'db-press', count: 2, last: '2026-11-08' },
     ]);
     expect(pastAlternatives('squat', sessions)).toEqual([]);
+  });
+});
+
+describe("today's order", () => {
+  it('follows the plan when nothing was changed for today', () => {
+    expect(orderForToday(['a', 'b', 'c'], null)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps the order changed for today, dropping removed and adding new exercises at the end', () => {
+    expect(orderForToday(['a', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['c', 'a', 'b']);
+    expect(orderForToday(['a', 'b', 'd'], ['c', 'b', 'a'])).toEqual(['b', 'a', 'd']);
+    expect(orderForToday(['a', 'b'], ['b', 'b', 'a'])).toEqual(['b', 'a']);
+  });
+
+  it('gives the exercises either side, wrapping round, and the position', () => {
+    expect(neighbours(['a', 'b', 'c'], 'b')).toEqual({ prev: 'a', next: 'c', position: 2 });
+    expect(neighbours(['a', 'b', 'c'], 'a')).toEqual({ prev: 'c', next: 'b', position: 1 });
+    expect(neighbours(['a', 'b', 'c'], 'c')).toEqual({ prev: 'b', next: 'a', position: 3 });
+  });
+
+  it('has no neighbours when alone or not in the day', () => {
+    expect(neighbours(['a'], 'a')).toBeUndefined();
+    expect(neighbours(['a', 'b'], 'z')).toBeUndefined();
+  });
+
+  it('"Next" follows the order given', () => {
+    expect(nextExercise(['c', 'a', 'b'], 'c', new Set(['c']))).toBe('a');
   });
 });

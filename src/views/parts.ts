@@ -5,7 +5,8 @@ import { addDays, daysBetween, formatDate, formatSession, relativeDay, todayISO 
 import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { NEWS, newsBannerText, unseenNews } from '../news';
-import { backupSnoozedUntil, markSummarySeen, seenSummaries, snoozeBackupUntil } from '../storage';
+import { backupSnoozedUntil, loadTodayOrder, markSummarySeen, seenSummaries, snoozeBackupUntil } from '../storage';
+import { orderForToday } from '../split';
 import { dueSummary } from '../summary';
 import { compareSessions } from '../stats';
 import { currentBreak, endBreak, startBreak } from '../timeoff';
@@ -165,6 +166,11 @@ export function dayChips(days: readonly SplitDay[], selected: ReadonlySet<string
       return chip;
     }),
   );
+}
+
+/** The day's exercise ids in today's order: the plan, unless it was changed for today on the day screen. */
+export function todaysOrder(day: SplitDay): string[] {
+  return orderForToday(day.exerciseIds, loadTodayOrder(day.id, todayISO()));
 }
 
 /** ↑ / ↓ buttons for reordering an item in a list. */

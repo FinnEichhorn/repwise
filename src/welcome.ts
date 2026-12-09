@@ -3,7 +3,7 @@ import type { Exercise, Session, Settings, SplitDay } from './types';
 // The welcome cards shown once, on a first open, before split setup. Keep
 // them to what Repwise is for; the details of each feature live in Help.
 
-export type WelcomePicture = 'overload' | 'split' | 'logging' | 'progress' | 'timeoff';
+export type WelcomePicture = 'overload' | 'split' | 'logging' | 'progress' | 'timeoff' | 'moving';
 
 export interface WelcomeSlide {
   title: string;

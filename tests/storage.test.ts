@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { convertWeightText } from '../src/format';
-import { loadBar, loadDraft, saveBar, saveDraft, type Draft } from '../src/storage';
+import { clearTodayOrder, hasUnsavedDraft, loadBar, loadDraft, loadTodayOrder, saveBar, saveDraft, saveTodayOrder, type Draft } from '../src/storage';
 
 // A stand-in for the browser's localStorage, fresh for each test.
 beforeEach(() => {
@@ -112,5 +112,39 @@ describe('bar choice for the plate calculator', () => {
   it('still reads a choice saved before Custom existed', () => {
     localStorage.setItem('repwise:bar:squat', JSON.stringify({ unit: 'lb', bar: 45 }));
     expect(loadBar('squat', 'lb', bars)).toEqual({ bar: 45, isCustom: false, custom: null });
+  });
+});
+
+describe('unsaved drafts', () => {
+  it('counts typed or ticked sets, or a note', () => {
+    saveDraft('bench', strengthDraft);
+    expect(hasUnsavedDraft('bench')).toBe(true);
+    saveDraft('fly', { ...strengthDraft, rows: [{ values: ['', ''], done: false }], note: 'felt good' });
+    expect(hasUnsavedDraft('fly')).toBe(true);
+  });
+
+  it('ignores a missing, empty or stale draft', () => {
+    expect(hasUnsavedDraft('squat')).toBe(false);
+    saveDraft('row', { ...strengthDraft, rows: [{ values: ['', ' '], done: false }], note: '' });
+    expect(hasUnsavedDraft('row')).toBe(false);
+    saveDraft('dip', strengthDraft);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 13 * 60 * 60 * 1000);
+    expect(hasUnsavedDraft('dip')).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("a day's order for today", () => {
+  it('is kept for the same date only', () => {
+    saveTodayOrder('push', '2026-12-09', ['fly', 'bench']);
+    expect(loadTodayOrder('push', '2026-12-09')).toEqual(['fly', 'bench']);
+    expect(loadTodayOrder('push', '2026-12-10')).toBeNull();
+    expect(loadTodayOrder('push', '2026-12-09')).toBeNull();
+  });
+
+  it('can be put back to the plan', () => {
+    saveTodayOrder('pull', '2026-12-09', ['row']);
+    clearTodayOrder('pull');
+    expect(loadTodayOrder('pull', '2026-12-09')).toBeNull();
   });
 });
