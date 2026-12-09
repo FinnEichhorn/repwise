@@ -9,6 +9,8 @@ import { DEFAULT_REST, REST_OPTIONS, restLength } from '../rest';
 import { isPersisted } from '../storage';
 import { applyTheme, type Theme } from '../theme';
 import { DEFAULT_STEP, type Settings, type Unit } from '../types';
+import { currentBreak, type TimeOff } from '../timeoff';
+import { setOnBreak } from './parts';
 import { stopRest } from './restTimer';
 import type { View } from './view';
 
@@ -108,6 +110,14 @@ export async function settingsView(): Promise<View> {
       ),
     ),
   );
+
+  const going = currentBreak(settings.timeOff);
+  const pastBreaks = (settings.timeOff ?? []).filter((b) => b.to).reverse();
+  const removeBreak = (b: TimeOff): Promise<void> => {
+    const timeOff = (settings.timeOff ?? []).filter((x) => x !== b);
+    return update({ timeOff: timeOff.length ? timeOff : undefined });
+  };
+  const breakSpan = (b: TimeOff): string => (b.from === b.to ? formatDate(b.from) : `${formatDate(b.from)} – ${formatDate(b.to!)}`);
 
   const reminders = settings.summaryReminders ?? 'monthly';
   const reminderButtons = h(
@@ -242,6 +252,37 @@ export async function settingsView(): Promise<View> {
         { class: 'muted' },
         'When a month (or half-year) is over, the home screen says its summary is ready. Your first month always gets one.',
       ),
+    ),
+    h(
+      'section',
+      { class: 'card stack' },
+      h('h2', null, 'Time off'),
+      h(
+        'p',
+        { class: 'muted' },
+        going
+          ? `On a break since ${formatDate(going.from)}.`
+          : 'Going on holiday, or ill? Start a break, and the days away are left out of workouts a week, streaks and set goals. Anything you log on a break still counts.',
+      ),
+      h(
+        'button',
+        { class: going ? 'primary' : 'secondary', type: 'button', onClick: () => setOnBreak(!going) },
+        going ? 'I’m back' : 'Start a break',
+      ),
+      pastBreaks.length
+        ? h(
+            'ul',
+            { class: 'break-list', 'aria-label': 'Past breaks' },
+            ...pastBreaks.map((b) =>
+              h(
+                'li',
+                { class: 'row-between' },
+                h('span', null, breakSpan(b)),
+                h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Remove break ${breakSpan(b)}`, onClick: () => removeBreak(b) }, '✕'),
+              ),
+            ),
+          )
+        : null,
     ),
     h(
       'section',

@@ -1,4 +1,5 @@
 import type { MuscleGroup } from './catalog';
+import type { TimeOff } from './timeoff';
 
 export type Unit = 'kg' | 'lb';
 
@@ -115,6 +116,8 @@ export interface Settings {
   seenWelcome?: boolean;
   /** How often the home screen offers a finished period's summary; absent means monthly. */
   summaryReminders?: 'half' | 'off';
+  /** Breaks left out of the weekly numbers; workouts logged on them still count. */
+  timeOff?: TimeOff[];
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

@@ -1,12 +1,13 @@
 import { STRENGTH_GROUPS, groupOf, isStrengthGroup, type MuscleGroup } from '../catalog';
-import { DuplicateExerciseError, addExercise, getSettings, listDays, listExercises, listSessions } from '../db';
+import { DuplicateExerciseError, addExercise, getSettings, listDays, listExercises, listSessions, saveSettings } from '../db';
 import { errorMessage, h, toast } from '../dom';
-import { addDays, daysBetween, formatSession, relativeDay, todayISO } from '../format';
-import { go, href, type Route } from '../router';
+import { addDays, daysBetween, formatDate, formatSession, relativeDay, todayISO } from '../format';
+import { go, href, rerender, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
 import { backupSnoozedUntil, markSummarySeen, seenSummaries, snoozeBackupUntil } from '../storage';
 import { dueSummary } from '../summary';
 import { compareSessions } from '../stats';
+import { currentBreak, endBreak, startBreak } from '../timeoff';
 import type { Exercise, Session, Settings, SplitDay } from '../types';
 
 // Pieces shared by several screens.
@@ -192,6 +193,33 @@ export function summaryBanner(settings: Settings, sessions: readonly Session[]):
         : `Your ${month(due.from)} summary is ready. Tap to see it.`;
   const seen = (): void => markSummarySeen(due.id);
   return closableBanner(text, { name: 'summary', from: due.from, to: due.to }, seen, seen);
+}
+
+/** Start or end a break (time off), then redraw. */
+export async function setOnBreak(on: boolean): Promise<void> {
+  try {
+    const settings = await getSettings();
+    const today = todayISO();
+    const timeOff = on ? startBreak(settings.timeOff, today) : endBreak(settings.timeOff, today);
+    const { timeOff: _old, ...rest } = settings;
+    await saveSettings(timeOff.length ? { ...rest, timeOff } : rest);
+    toast(on ? 'Enjoy your break. Anything you log still counts.' : 'Welcome back!');
+    await rerender(true);
+  } catch (error) {
+    toast(errorMessage(error));
+  }
+}
+
+/** On the home screen while on a break, with a way to end it. */
+export function breakBanner(settings: Settings): HTMLElement | null {
+  const going = currentBreak(settings.timeOff);
+  if (!going) return null;
+  return h(
+    'div',
+    { class: 'banner banner--closable' },
+    h('span', { class: 'banner-text' }, `On a break since ${formatDate(going.from)}. Anything you log still counts.`),
+    h('button', { class: 'link', type: 'button', onClick: () => setOnBreak(false) }, 'I’m back'),
+  );
 }
 
 /** A home-screen banner: tap the text to go to `route`, or ✕ to put it away. */

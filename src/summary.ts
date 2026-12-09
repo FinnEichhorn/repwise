@@ -2,6 +2,7 @@ import { rangeStart } from './bodyweight';
 import { groupOf, type MuscleGroup } from './catalog';
 import { addDays, daysBetween, mondayOf } from './format';
 import { bestE1RM, cardioDistance, cardioSeconds, detectPRs, oldestFirst, topSet, volume, workingSets, totalReps } from './stats';
+import { daysOff, type TimeOff } from './timeoff';
 import type { Exercise, Session, SetEntry } from './types';
 
 // The History summary: a period's training put together, like a year in
@@ -61,10 +62,13 @@ export interface Summary {
   to: string;
   /** Days with anything logged. */
   workouts: number;
-  /** In the period of the same length just before, or null when nothing was logged before this period. */
+  /** In the period of the same length just before, or null when nothing was logged before this period. Scaled to the same days when either had time off. */
   workoutsBefore: number | null;
-  perWeek: number;
-  /** Most weeks in a row (Monday to Sunday) with a workout. */
+  /** Workouts per week, counting only days not on a break; null when too few days are left to say. */
+  perWeek: number | null;
+  /** Days in the period on a break. */
+  daysOff: number;
+  /** Most weeks in a row (Monday to Sunday) with a workout. A week on a break without one is skipped, not a gap. */
   bestStreakWeeks: number;
   /** 0 = Monday … 6 = Sunday; the weekday trained most, when there's a clear one. */
   favouriteWeekday: number | null;
@@ -92,11 +96,12 @@ function trainingDates(sessions: readonly Session[], from: string, to: string): 
   return new Set(sessions.filter((s) => s.date >= from && s.date <= to).map((s) => s.date));
 }
 
-function longestWeekStreak(dates: ReadonlySet<string>, from: string, to: string): number {
+function longestWeekStreak(dates: ReadonlySet<string>, from: string, to: string, breaks: readonly TimeOff[]): number {
   const weeks = new Set([...dates].map(mondayOf));
   let best = 0;
   let run = 0;
   for (let week = mondayOf(from); week <= to; week = addDays(week, 7)) {
+    if (!weeks.has(week) && daysOff(breaks, week, addDays(week, 6)) > 0) continue;
     run = weeks.has(week) ? run + 1 : 0;
     best = Math.max(best, run);
   }
@@ -126,7 +131,15 @@ function gainOf(sessions: readonly Session[], exerciseId: string): ExerciseGain 
   return { exerciseId, from: best(first), to: best(peak), percent: ((measure(peak) - start) / start) * 100 };
 }
 
-export function summarize(period: Period, sessions: readonly Session[], exercises: readonly Exercise[]): Summary {
+/** With less than this many days not on a break, workouts a week isn't worked out. */
+const MIN_DAYS_FOR_RATE = 7;
+
+export function summarize(
+  period: Period,
+  sessions: readonly Session[],
+  exercises: readonly Exercise[],
+  breaks: readonly TimeOff[] = [],
+): Summary {
   const { from: periodStart, to: today, beforeFrom } = period;
   const exerciseById = new Map(exercises.map((e) => [e.id, e]));
   const known = sessions.filter((s) => exerciseById.has(s.exerciseId) && s.date <= today);
@@ -136,8 +149,19 @@ export function summarize(period: Period, sessions: readonly Session[], exercise
   const dates = trainingDates(inPeriod, from, today);
 
   // The same length of time just before, only when there was training before this period.
-  const workoutsBefore =
-    firstEver && firstEver < periodStart ? trainingDates(known, beforeFrom, addDays(periodStart, -1)).size : null;
+  // Scaled to the days not on a break when either stretch had some.
+  const off = daysOff(breaks, from, today);
+  const days = daysBetween(from, today) + 1;
+  const active = days - off;
+  let workoutsBefore: number | null = null;
+  if (firstEver && firstEver < periodStart) {
+    const beforeTo = addDays(periodStart, -1);
+    const count = trainingDates(known, beforeFrom, beforeTo).size;
+    const offBefore = daysOff(breaks, beforeFrom, beforeTo);
+    const activeBefore = daysBetween(beforeFrom, beforeTo) + 1 - offBefore;
+    if (!off && !offBefore) workoutsBefore = count;
+    else if (activeBefore >= MIN_DAYS_FOR_RATE && active >= MIN_DAYS_FOR_RATE) workoutsBefore = Math.round((count * active) / activeBefore);
+  }
 
   let sets = 0;
   let reps = 0;
@@ -189,15 +213,16 @@ export function summarize(period: Period, sessions: readonly Session[], exercise
 
   const mostDoneEntry = [...sessionCount].sort((a, b) => b[1] - a[1])[0];
   const topGroupEntry = [...groupSets].sort((a, b) => b[1] - a[1])[0];
-  const weeks = Math.max(1, (daysBetween(from, today) + 1) / 7);
+  const weeks = Math.max(1, active / 7);
 
   return {
     from,
     to: today,
     workouts: dates.size,
     workoutsBefore,
-    perWeek: Math.round((dates.size / weeks) * 10) / 10,
-    bestStreakWeeks: longestWeekStreak(dates, from, today),
+    perWeek: off && active < MIN_DAYS_FOR_RATE ? null : Math.round((dates.size / weeks) * 10) / 10,
+    daysOff: off,
+    bestStreakWeeks: longestWeekStreak(dates, from, today, breaks),
     favouriteWeekday: favouriteWeekday(dates),
     sets,
     reps,

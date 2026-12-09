@@ -6,6 +6,7 @@ import { cleanName, nameKey, validateName } from './names';
 import { validateDayName } from './split';
 import { isRestLength } from './rest';
 import { isTheme } from './theme';
+import { parseTimeOff } from './timeoff';
 import { isWeeklySetGoal } from './volume';
 import {
   DEFAULT_SETTINGS,
@@ -93,6 +94,8 @@ function parseSettings(value: unknown): Settings {
     const goals = Object.entries(value.setGoals).filter(([group, goal]) => isStrengthGroup(group) && isWeeklySetGoal(goal));
     if (goals.length) settings.setGoals = Object.fromEntries(goals);
   }
+  const timeOff = parseTimeOff(value.timeOff);
+  if (timeOff.length) settings.timeOff = timeOff;
   return settings;
 }
 

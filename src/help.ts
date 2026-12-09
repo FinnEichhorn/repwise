@@ -85,6 +85,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    title: 'Time off',
+    points: [
+      'Going on holiday, or ill? In Settings, tap Start a break. When you’re back, tap I’m back on the home screen or in Settings.',
+      'Days on a break are left out of workouts a week, the comparison with the period before, and the set goals on Volume. A week away doesn’t break your run of weeks in a row.',
+      'Anything you log on a break still counts everywhere: sets, records, gains and history.',
+      'Past breaks are listed in Settings. Remove one and those days count as normal again.',
+    ],
+  },
+  {
     title: 'Volume and set goals',
     points: [
       'Volume shows your working sets and reps per muscle group for this week, the last 4 weeks or the last 12 weeks.',

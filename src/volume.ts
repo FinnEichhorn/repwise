@@ -1,6 +1,7 @@
 import { STRENGTH_GROUPS, groupOf, type MuscleGroup } from './catalog';
-import { addDays, mondayOf } from './format';
+import { addDays, daysBetween, mondayOf } from './format';
 import { totalReps, workingSets } from './stats';
+import { daysOff, type TimeOff } from './timeoff';
 import type { Exercise, Session } from './types';
 
 // Training volume: working sets and reps per muscle group over a time frame.
@@ -22,9 +23,17 @@ export function weeklyGoal(group: MuscleGroup, goals: Partial<Record<MuscleGroup
   return goals?.[group] ?? DEFAULT_WEEKLY_SET_GOAL;
 }
 
-/** The set goal for a range: the weekly goal times its weeks. */
+/** The set goal for a range: the weekly goal times its weeks, rounded to a whole set. */
 export function setGoal(range: Pick<VolumeRange, 'weeks'>, weekly: number = DEFAULT_WEEKLY_SET_GOAL): number {
-  return weekly * range.weeks;
+  return Math.round(weekly * range.weeks);
+}
+
+/** The range with days on a break taken out of its weeks (to a tenth of a week), and how many days that was. */
+export function withoutTimeOff(range: VolumeRange, breaks: readonly TimeOff[] | undefined): VolumeRange & { daysOff: number } {
+  const off = daysOff(breaks, range.from, range.to);
+  if (!off) return { ...range, daysOff: 0 };
+  const active = daysBetween(range.from, range.to) + 1 - off;
+  return { ...range, weeks: Math.round((active / 7) * 10) / 10, daysOff: off };
 }
 
 /** How far `sets` are toward `goal`, from 0 to 1 (going past the goal stays at 1). */

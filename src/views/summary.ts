@@ -104,8 +104,12 @@ function cards(
     card(
       'Workouts',
       fmtNum(s.workouts),
-      line(`About ${plural(s.perWeek, 'workout')} a week.`),
+      line(s.perWeek !== null && `About ${plural(s.perWeek, 'workout')} a week.`),
       line(comparison(s.workouts, s.workoutsBefore, before)),
+      line(
+        s.daysOff > 0 &&
+          `${plural(s.daysOff, 'day')} on a break ${s.daysOff === 1 ? 'isn’t' : 'aren’t'} counted in the weekly numbers${s.workoutsBefore !== null ? ' or the comparison' : ''}.`,
+      ),
     ),
   );
 
@@ -213,7 +217,7 @@ export async function summaryView(fixed?: { from: string; to: string }): Promise
   const span = h('p', { class: 'muted small' });
   const results = h('div', { class: 'stack' });
   function draw(period: Period, labels: Labels): void {
-    const summary = summarize(period, sessions, exercises);
+    const summary = summarize(period, sessions, exercises, settings.timeOff);
     span.textContent = summary.workouts ? `${formatDate(summary.from)} – ${formatDate(summary.to)}` : '';
     results.replaceChildren(...cards(summary, labels, exerciseById, settings.unit, weights));
   }

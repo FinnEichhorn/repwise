@@ -9,6 +9,7 @@ import {
   setGoal,
   volumeByGroup,
   volumeRange,
+  withoutTimeOff,
   weeklyGoal,
   type GroupVolume,
   type VolumeFrame,
@@ -135,8 +136,8 @@ export async function volumeView(): Promise<View> {
   }
 
   function draw(): void {
-    const range = volumeRange(chosen, today);
-    const { from, to, weeks } = range;
+    const range = withoutTimeOff(volumeRange(chosen, today), settings.timeOff);
+    const { from, to, weeks, daysOff } = range;
     const groups = volumeByGroup(sessions, exerciseById, from, to);
     const sets = groups.reduce((n, g) => n + g.sets, 0);
     const reps = groups.reduce((n, g) => n + g.reps, 0);
@@ -157,7 +158,11 @@ export async function volumeView(): Promise<View> {
         : h(
             'p',
             { class: 'muted small' },
-            `Each muscle has a weekly set goal${weeks > 1 ? `, times ${weeks} weeks here` : ''}. The bar fills as you get there.`,
+            daysOff
+              ? weeks > 0
+                ? `Each muscle has a weekly set goal, times ${fmtNum(weeks)} ${weeks === 1 ? 'week' : 'weeks'} here: ${daysOff} ${daysOff === 1 ? 'day' : 'days'} on a break ${daysOff === 1 ? 'is' : 'are'} left out. The bar fills as you get there.`
+                : 'You were on a break the whole time, so there’s no goal here.'
+              : `Each muscle has a weekly set goal${weeks > 1 ? `, times ${weeks} weeks here` : ''}. The bar fills as you get there.`,
           ),
       h('ul', { class: 'volume-list', 'aria-label': 'Sets and reps per muscle group' }, ...groups.map((g) => row(g, weeks))),
       h(
