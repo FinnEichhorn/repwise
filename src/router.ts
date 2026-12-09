@@ -2,6 +2,8 @@
 // and every page load is index.html, which the service worker has cached.
 // Reloading keeps the address, so a phone that reloads mid-workout stays put.
 
+import { isISODate } from './format';
+
 export type Route =
   /** "What are you training today?" (or first-time split setup). */
   | { name: 'home' }
@@ -9,6 +11,8 @@ export type Route =
   | { name: 'all' }
   /** Every session, grouped by date. */
   | { name: 'history' }
+  /** A month, 6 months or a year of training, put together; or exactly `from`–`to`, both YYYY-MM-DD. */
+  | { name: 'summary'; from?: string; to?: string }
   /** Working sets and reps per muscle group over a time frame. */
   | { name: 'volume' }
   /** Body weight over time, and a place to log it. */
@@ -54,6 +58,7 @@ export function parseRoute(hash: string): Route {
       if (a === 'settings') return { name: 'settings' };
       break;
     case 2:
+      if (a === 'history' && b === 'summary') return { name: 'summary' };
       if (a === 'day') return { name: 'day', dayId: b! };
       if (a === 'exercise') return { name: 'exercise', id: b! };
       if (a === 'new') return { name: 'new', dayId: b! };
@@ -61,6 +66,7 @@ export function parseRoute(hash: string): Route {
       break;
     case 4:
       if (a === 'day' && c === 'exercise') return { name: 'exercise', id: d!, dayId: b! };
+      if (a === 'history' && b === 'summary' && isISODate(c!) && isISODate(d!) && c! <= d!) return { name: 'summary', from: c, to: d };
       break;
     case 6:
       if (a === 'day' && c === 'exercise' && e === 'for') return { name: 'exercise', id: d!, dayId: b!, swapFor: f! };
@@ -79,6 +85,8 @@ export function href(route: Route): string {
       return '#/all';
     case 'history':
       return '#/history';
+    case 'summary':
+      return route.from && route.to ? `#/history/summary/${route.from}/${route.to}` : '#/history/summary';
     case 'volume':
       return '#/volume';
     case 'weight':

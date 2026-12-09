@@ -39,6 +39,14 @@ describe('parseBackup', () => {
     expect(parse(data).settings).toEqual({ unit: 'kg', step: 2.5 });
   });
 
+  it('keeps summary reminders set to every 6 months or off, and drops anything else', () => {
+    const withReminders = (summaryReminders: unknown) =>
+      parse({ ...valid(), settings: { unit: 'kg', step: 2.5, summaryReminders } }).settings.summaryReminders;
+    expect(withReminders('half')).toBe('half');
+    expect(withReminders('off')).toBe('off');
+    expect(withReminders('weekly')).toBeUndefined();
+  });
+
   it('keeps a chosen light or dark theme and drops anything else', () => {
     const withTheme = (theme: unknown) => parse({ ...valid(), settings: { unit: 'kg', step: 2.5, theme } }).settings.theme;
     expect(withTheme('dark')).toBe('dark');

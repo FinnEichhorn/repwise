@@ -113,6 +113,8 @@ export interface Settings {
   restSeconds?: number;
   /** The welcome cards were shown on a first open (or skipped). */
   seenWelcome?: boolean;
+  /** How often the home screen offers a finished period's summary; absent means monthly. */
+  summaryReminders?: 'half' | 'off';
 }
 
 export const DEFAULT_STEP: Record<Unit, number> = { kg: 2.5, lb: 5 };

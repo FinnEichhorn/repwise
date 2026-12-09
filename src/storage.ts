@@ -148,6 +148,34 @@ export function claimCelebration(dayId: string, date: string): boolean {
   return true;
 }
 
+// ---- Summaries offered on the home screen ----
+// Ids of the ones already opened or closed, so each is offered once.
+
+const summariesSeenKey = `${APP_ID}:summaries-seen`;
+
+export function seenSummaries(): Set<string> {
+  const ids = readJSON<unknown>(summariesSeenKey);
+  return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
+}
+
+export function markSummarySeen(id: string): void {
+  writeJSON(summariesSeenKey, [...seenSummaries(), id].slice(-24));
+}
+
+// ---- Backup reminder put away with ✕ ----
+
+const backupSnoozeKey = `${APP_ID}:backup-snoozed-until`;
+
+/** The day the closed backup reminder may show again (YYYY-MM-DD), if it was closed. */
+export function backupSnoozedUntil(): string | null {
+  const until = readJSON<unknown>(backupSnoozeKey);
+  return typeof until === 'string' ? until : null;
+}
+
+export function snoozeBackupUntil(date: string): void {
+  writeJSON(backupSnoozeKey, date);
+}
+
 /** The next phrase from the shuffled deck. */
 export function nextPhrase(): string {
   const { phrase, deck } = drawPhrase(readJSON<PhraseDeck>(phraseDeckKey));

@@ -88,6 +88,7 @@ function parseSettings(value: unknown): Settings {
   if (value.seenWelcome === true) settings.seenWelcome = true;
   if (isTheme(value.theme)) settings.theme = value.theme;
   if (isRestLength(value.restSeconds)) settings.restSeconds = value.restSeconds;
+  if (value.summaryReminders === 'half' || value.summaryReminders === 'off') settings.summaryReminders = value.summaryReminders;
   if (isRecord(value.setGoals)) {
     const goals = Object.entries(value.setGoals).filter(([group, goal]) => isStrengthGroup(group) && isWeeklySetGoal(goal));
     if (goals.length) settings.setGoals = Object.fromEntries(goals);

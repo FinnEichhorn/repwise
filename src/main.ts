@@ -10,6 +10,7 @@ import { allView } from './views/allView';
 import { dayView } from './views/day';
 import { exerciseView } from './views/exercise';
 import { historyView } from './views/history';
+import { summaryView } from './views/summary';
 import { volumeView } from './views/volume';
 import { weightView } from './views/weight';
 import { homeView } from './views/home';
@@ -35,6 +36,8 @@ function load(route: Route): Promise<View> {
       return allView();
     case 'history':
       return historyView();
+    case 'summary':
+      return summaryView(route.from && route.to ? { from: route.from, to: route.to } : undefined);
     case 'volume':
       return volumeView();
     case 'weight':

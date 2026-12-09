@@ -109,6 +109,24 @@ export async function settingsView(): Promise<View> {
     ),
   );
 
+  const reminders = settings.summaryReminders ?? 'monthly';
+  const reminderButtons = h(
+    'div',
+    { class: 'segmented', role: 'radiogroup', 'aria-labelledby': 'summary-label' },
+    ...(['monthly', 'half', 'off'] as const).map((r) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': String(r === reminders),
+          onClick: () => (r === reminders ? undefined : update({ summaryReminders: r === 'monthly' ? undefined : r })),
+        },
+        r === 'monthly' ? 'Monthly' : r === 'half' ? 'Every 6 months' : 'Off',
+      ),
+    ),
+  );
+
   const unitButtons = h(
     'div',
     { class: 'segmented', role: 'radiogroup', 'aria-labelledby': 'unit-label' },
@@ -213,6 +231,17 @@ export async function settingsView(): Promise<View> {
       restButtons,
       h('p', { class: 'muted' }, restText),
       ...(restSeconds ? [h('label', { for: 'rest-length' }, 'Rest between sets'), restSelect] : []),
+    ),
+    h(
+      'section',
+      { class: 'card stack' },
+      h('h2', { id: 'summary-label' }, 'Summary reminders'),
+      reminderButtons,
+      h(
+        'p',
+        { class: 'muted' },
+        'When a month (or half-year) is over, the home screen says its summary is ready. Your first month always gets one.',
+      ),
     ),
     h(
       'section',

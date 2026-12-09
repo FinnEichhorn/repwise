@@ -1,9 +1,11 @@
 import { STRENGTH_GROUPS, groupOf, isStrengthGroup, type MuscleGroup } from '../catalog';
 import { DuplicateExerciseError, addExercise, getSettings, listDays, listExercises, listSessions } from '../db';
 import { errorMessage, h, toast } from '../dom';
-import { daysBetween, formatSession, relativeDay, todayISO } from '../format';
+import { addDays, daysBetween, formatSession, relativeDay, todayISO } from '../format';
 import { go, href, type Route } from '../router';
 import { sketchFor, sketchIcon } from '../sketches';
+import { backupSnoozedUntil, markSummarySeen, seenSummaries, snoozeBackupUntil } from '../storage';
+import { dueSummary } from '../summary';
 import { compareSessions } from '../stats';
 import type { Exercise, Session, Settings, SplitDay } from '../types';
 
@@ -177,18 +179,62 @@ export function moveButtons(name: string, index: number, count: number, move: (d
   );
 }
 
+/** "Your November summary is ready" once a month (or half-year) is over, as set in Settings. */
+export function summaryBanner(settings: Settings, sessions: readonly Session[]): HTMLElement | null {
+  const due = dueSummary(settings.summaryReminders ?? 'monthly', todayISO(), sessions.map((s) => s.date), seenSummaries());
+  if (!due) return null;
+  const month = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' });
+  const text =
+    due.id === 'first'
+      ? 'Your first month is done. Tap to see your summary.'
+      : due.id.includes('-H')
+        ? `Your ${month(due.from)} – ${month(due.to)} summary is ready. Tap to see it.`
+        : `Your ${month(due.from)} summary is ready. Tap to see it.`;
+  const seen = (): void => markSummarySeen(due.id);
+  return closableBanner(text, { name: 'summary', from: due.from, to: due.to }, seen, seen);
+}
+
+/** A home-screen banner: tap the text to go to `route`, or ✕ to put it away. */
+function closableBanner(text: string, route: Route, onOpen: () => void, onClose: () => void): HTMLElement {
+  const banner = h(
+    'div',
+    { class: 'banner banner--closable' },
+    h('a', { href: href(route), onClick: onOpen }, text),
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'icon-btn',
+        'aria-label': 'Close',
+        onClick: () => {
+          onClose();
+          banner.remove();
+        },
+      },
+      '✕',
+    ),
+  );
+  return banner;
+}
+
 const BACKUP_REMINDER_DAYS = 30;
 const BACKUP_REMINDER_MIN_SESSIONS = 10;
+/** Closing the backup nudge puts it away for this long. */
+const BACKUP_SNOOZE_DAYS = 14;
 
-/** Nudge to export a backup once there's something worth losing. */
+/** Nudge to export a backup once there's something worth losing. ✕ hides it for two weeks. */
 export function backupBanner(settings: Settings, sessionCount: number): HTMLElement | null {
-  const age = settings.lastBackupAt ? daysBetween(settings.lastBackupAt.slice(0, 10), todayISO()) : Infinity;
+  const today = todayISO();
+  const age = settings.lastBackupAt ? daysBetween(settings.lastBackupAt.slice(0, 10), today) : Infinity;
   if (sessionCount < BACKUP_REMINDER_MIN_SESSIONS || age <= BACKUP_REMINDER_DAYS) return null;
-  return h(
-    'a',
-    { class: 'banner', href: href({ name: 'settings' }) },
+  const snoozedUntil = backupSnoozedUntil();
+  if (snoozedUntil && today < snoozedUntil) return null;
+  return closableBanner(
     settings.lastBackupAt
       ? `Last backup was ${age} days ago. Tap to export a fresh one.`
       : 'Your workouts only live on this device. Tap to export a backup.',
+    { name: 'settings' },
+    () => undefined,
+    () => snoozeBackupUntil(addDays(today, BACKUP_SNOOZE_DAYS)),
   );
 }

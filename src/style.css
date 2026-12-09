@@ -518,6 +518,21 @@ label,
   font-size: 0.92rem;
 }
 
+.banner--closable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.banner--closable a {
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+  padding: 8px 0;
+}
+
 .empty {
   text-align: center;
   padding: 40px 16px;
@@ -2089,4 +2104,55 @@ details[open] > summary::after {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Summary ---- */
+
+.wrap-big {
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.wrap-name {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+
+.wrap-line {
+  color: var(--muted);
+}
+
+.wrap-list {
+  list-style: none;
+  padding: 0;
+}
+
+.wrap-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wrap-item {
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+
+.wrap-pct {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.wrap-sub {
+  grid-column: 1 / -1;
+}
+
+.wrap-title {
+  font-family: var(--serif);
+  font-size: 1.8rem;
 }

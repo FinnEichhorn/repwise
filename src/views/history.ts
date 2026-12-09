@@ -1,6 +1,7 @@
 import { h } from '../dom';
 import { daysBetween, formatDate, formatSession, relativeDay, todayISO, weekdayDate } from '../format';
 import { sessionsByDate, type HistoryDate } from '../history';
+import { href } from '../router';
 import { exerciseRow, loadAll } from './parts';
 import type { View } from './view';
 
@@ -77,6 +78,13 @@ export async function historyView(): Promise<View> {
   return {
     title: 'History',
     back: { name: 'home' },
-    body: h('div', { class: 'stack' }, h('p', { class: 'muted' }, total), list, more),
+    body: h(
+      'div',
+      { class: 'stack' },
+      h('p', { class: 'muted' }, total),
+      list,
+      more,
+      h('a', { class: 'button primary', href: href({ name: 'summary' }) }, 'Summary'),
+    ),
   };
 }

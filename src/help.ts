@@ -77,6 +77,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'History and progress',
     points: [
       'History on the home screen lists every workout by date, with the split days trained and how many exercises. Tap a date to see what you did on each exercise.',
+      'Summary, at the bottom of History, puts a month, 6 months or a year together: how often you trained, how much you lifted, your biggest gains by exercise and muscle group, records, cardio and body weight.',
+      'About a month after your first workout, the home screen tells you your first month’s summary is ready. After that it does the same when each month ends; in Settings you can make it every 6 months, or turn it off.',
       'Each exercise has a progress chart for strength, top set, volume or total reps, and badges in its history mark your PRs.',
       'Strength is your estimated one-rep max, worked out from the weight and reps of your best set. One more rep or more weight both move it up, so it shows progress even on days the weight stays the same. A small dip right after you go up in weight is normal while your reps catch up.',
       'To fix a mistake, tap Edit on a past session in an exercise’s history; you can also delete it there.',
@@ -113,6 +115,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     intro: `Everything you log stays on this phone. There are no accounts and nothing is sent anywhere.`,
     points: [
       'Because it lives only on this phone, export a backup now and then: Settings → Export backup. Keep the file somewhere safe, like your cloud drive or email.',
+      'If you haven’t exported one in a month, the home screen reminds you. Tap ✕ to hide the reminder for two weeks.',
       'Restore from backup in Settings replaces what’s on the phone with the backup, for example on a new phone.',
       'Kilograms or pounds: switch in Settings. Everything is converted for display; nothing you logged is changed.',
       'Light or dark: Settings → Appearance. Auto follows your phone’s setting.',
